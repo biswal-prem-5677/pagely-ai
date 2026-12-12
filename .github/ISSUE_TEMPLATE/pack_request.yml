@@ -1,0 +1,33 @@
+name: Request an industry pack
+description: Your pain point isn't covered yet? Tell us about it.
+title: "[Pack request] "
+labels: ["pack-request"]
+body:
+  - type: input
+    id: industry
+    attributes:
+      label: Industry or team
+      placeholder: e.g. insurance claims desk, law-firm intake, property management
+    validations:
+      required: true
+  - type: textarea
+    id: pain
+    attributes:
+      label: What questions do people keep asking?
+      description: Describe the pain in your own words and give 3-5 real example questions.
+    validations:
+      required: true
+  - type: textarea
+    id: docs
+    attributes:
+      label: Which documents answer them?
+      description: Types of documents only (policy PDFs, FAQs, circulars...). Please do not paste confidential content.
+  - type: checkboxes
+    id: tricky
+    attributes:
+      label: Does it involve any of these?
+      options:
+        - label: Several versions of the same document
+        - label: Documents that expire or need periodic review
+        - label: Questions that must never receive advice (medical, legal, financial)
+        - label: Hindi / Hinglish questions

@@ -1,0 +1,171 @@
+# Pagely AI – answers you can verify
+
+**Give people answers from your own documents – with page-level proof, a signed receipt for every answer, and an honest “I don't know”.**
+
+Pagely AI turns policies, FAQs, handbooks and manuals into an assistant for customers or employees. It is built around one idea: *an answer is only useful if you can check it.* Every answer quotes the exact passage, is machine-verified against the source, knows which **version** of a policy applies (even *on a given date*), and leaves a tamper-evident receipt.
+
+> **Free right now.** Advanced features are labelled **PRO** and are *planned* as paid tiers later – but nothing is locked today. See [docs/FEATURES.md](docs/FEATURES.md) for exactly what is live (each with the test that proves it) and what is only planned.
+
+## Which problem is yours?
+
+Open the app and pick the pain point on **Home** – each pack loads realistic fictional documents, branding, safety rules and an evaluation set, so you can see (and measure) the result in a minute.
+
+| Pack | The pain | What the demo shows |
+|---|---|---|
+| 🛒 **E-commerce support** | Customers keep asking about returns, refunds, shipping, warranty; policies are scattered and outdated | Old vs new return policy → conflict notice · “What changed?” · answer as of the purchase date · refuses “free delivery to Mars” |
+| 🧑‍💼 **HR helpdesk** | Employees can't find leave / reimbursement / onboarding rules | Leave policy v1 vs v2 · answer as of the leave date · internal docs hidden from customers |
+| 🎓 **University helpdesk** | Attendance, fees, exams, scholarships – notices get revised | Exam circular v1 vs revised v2 · re-evaluation rules · “hostel?” not in notices → gap logged |
+| 🏨 **Hotel & guest services** | Cancellation by package and season, breakfast, transfers | Peak-season rule overrides standard rule · non-refundable package |
+| 🧩 **Product documentation** | Install steps and error fixes; docs differ per version | Port 8080 (v4.2) vs 8443 (v4.3) · answer for the version you installed |
+| 🩺 **Clinic administration** | Hours, documents, billing, test preparation | Medical advice refused by a deterministic safety rule · fasting instructions answered from the sheet |
+
+Or use **your own documents**: upload PDF, DOCX, TXT, MD or CSV. Your situation isn't listed? [Request a pack](../../issues/new?template=pack_request.yml) or add one yourself ([docs/ADD_A_PACK.md](docs/ADD_A_PACK.md)).
+
+## What's different
+
+| Most document chatbots | Pagely AI | Where |
+|---|---|---|
+| “Trust me” | Verbatim quotes checked word-for-word; each statement checked against its cited passage; numbers must come from the sources; shown as explicit pass/warn/fail checks – never a hidden score | Ask → *How this was checked* |
+| Chat logs | **Signed, hash-chained answer receipts**: quotes + document SHA-256 + checks + engine. Verify in the app, or offline with a script and the public key | Ask → 🧾 · Verify |
+| Latest document only | **Time travel**: “I bought it on 15 June 2025” → uses the policy version in force that day | Ask → ⏱ |
+| Mixes old and new | Conflicts shown with both sources, newer identified; “**What changed?**” answered from a verified side-by-side comparison | Ask |
+| Guesses on vague questions | Asks one short clarifying question with tappable options | Ask |
+| Hope the docs are fine | **Knowledge Health**: expired, stale, contradictory, duplicate, unsafe documents – with evidence | Health |
+| Unanswered questions disappear | **Gap → answer loop**: write the answer, it becomes a citable source, re-tested instantly | Insights |
+| Needs a developer to embed | One `<script>` tag: widget with sources, trust badge, receipt link, feedback, human handoff; REST API with scoped keys | Embed & API |
+| Sends everything to the model | Emails, phones, cards, ID numbers masked before logs, receipts and (by default) the model; export / retention / wipe | Settings |
+
+## Quick start
+
+```bash
+# Python 3.10+
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env            # optional: add GEMINI_API_KEY for synthesised answers
+streamlit run app.py            # then pick your problem on Home
+```
+* **No API key?** Everything still runs in a limited *extractive* mode (quotes from your documents, same citations, refusal, receipts and checks – no synthesis).
+* **No model download / no PyTorch?** Set `EMBEDDING_BACKEND=hashing` (keyword-style search; for development and CI, not production quality; no Hindi).
+* **Model names change.** `GEMINI_MODEL` defaults to `gemini-2.5-flash`; if answers fall back to extracted passages with “model … not found”, set it to a model your key can use. **Settings → Engine → Test LLM connection** diagnoses key, model and network in one click.
+* **Other LLMs:** set `OPENAI_BASE_URL`, `OPENAI_MODEL` (+ key) for any OpenAI-compatible server (Groq, OpenRouter, local Ollama).
+* CLI alternatives: `python scripts/seed_demo.py --pack hr --wipe` · `python scripts/seed_demo.py --list`.
+
+### Put it on your website
+```bash
+python -m pagely.server --port 8787      # or: docker compose up
+```
+Create a key on the app's **Embed & API** page, then paste before `</body>`:
+```html
+<script src="https://YOUR-HOST/widget.js" data-key="pgl_…" async></script>
+```
+```bash
+curl -X POST http://localhost:8787/v1/ask -H "Authorization: Bearer pgl_…" -H "Content-Type: application/json" \
+     -d '{"question": "What is the return window?", "as_of": "2025-06-15"}'
+```
+Customer-scope keys can never read internal documents. Set `ALLOWED_ORIGINS` in production.
+
+## How answers are verified (short version)
+
+1. **Retrieve first.** The model only sees passages retrieved from your documents. Nothing relevant → the model is never called.
+2. **Quotes must be verbatim.** Checked against the source; paraphrases are corrected or dropped; no verifiable quote → answer withheld.
+3. **Claims are checked.** Each statement vs its cited passage; numbers and dates must appear in the sources.
+4. **Versions are respected.** Superseded / expired / in-force-on-date handling; conflicts surfaced.
+5. **Optional second opinion** (independent verifier) and **strict mode** (withhold anything that fails).
+6. **Receipt.** Signed (Ed25519, or HMAC fallback), hash-chained, verifiable offline.
+
+Details, the receipt format and its limits: **[docs/VERIFICATION.md](docs/VERIFICATION.md)**.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  D[Documents<br/>PDF·DOCX·TXT·CSV<br/>+ owner answers] --> I[Ingest<br/>extract · metadata (version, dates)<br/>safety scan · chunk · embed]
+  I --> DB[(SQLite<br/>docs · chunks+vectors · logs · tickets · receipts)]
+  Q[Question] --> U[Understand<br/>language · follow-up · date · intent]
+  U --> G{Guardrail /<br/>vague?}
+  G -- vague --> C[Clarifying question]
+  G -- ok --> R[Hybrid retrieval<br/>dense + BM25 → RRF<br/>in-force-on-date · version siblings]
+  DB --> R
+  R --> F{Relevance gate}
+  F -- nothing --> X[Honest refusal]
+  F -- ok --> L[LLM: grounded JSON<br/>verbatim quotes only]
+  L --> V[Verify quotes · claims · numbers · freshness]
+  V --> T[Trust level + signed receipt]
+  T --> A[Answer]
+  A --> LOG[(Analytics · Health · Gap loop)]
+```
+SQLite + NumPy instead of a vector DB: no extra service to run, and deleting a document provably deletes its vectors. Measured with `scripts/bench_retrieval.py` on the 1-vCPU build machine (synthetic text, 384-dim vectors): the retrieval core takes ~4 ms per query at 2,000 passages and ~12 ms at 50,000, with the index (77 MB of vectors) rebuilt in ~6 s after any document change – the model call dominates answer time. Beyond roughly 100k passages, swap `pagely/retrieval.py::Index` for Chroma/FAISS/pgvector; run the benchmark on your own hardware first.
+
+## Configuration
+
+Environment variables / `.env` (see `.env.example`); branding, safety, privacy and verification options can also be changed on the **Settings** page.
+
+| Area | Variables |
+|---|---|
+| LLM | `LLM_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `OPENAI_BASE_URL`, `OPENAI_MODEL`, `OPENAI_API_KEY` |
+| Embeddings / retrieval | `EMBEDDING_BACKEND`, `EMBEDDING_MODEL`, `MIN_DENSE`, `RERANKER` (optional cross-encoder), `TOP_K`, `CHUNK_CHARS` |
+| Trust | `VERIFY_WITH_LLM`, `STRICT_VERIFICATION`, `RECEIPT_SECRET`, `REVIEW_DAYS` |
+| Privacy | `REDACT_LOGS`, `REDACT_LLM`, `RETENTION_DAYS`, `GUARDRAIL` |
+| Access | `ADMIN_PASSWORD`, `EMPLOYEE_PASSCODE`, `ALLOWED_ORIGINS`, `RATE_LIMIT_PER_MIN` |
+| Demo | `AUTO_SEED_SAMPLES=1`, `AUTO_SEED_PACK=ecommerce` |
+
+Write document headers like this and answers can say which version applies, and when it expires:
+```
+Policy ID: NC-RET
+Version: 2.0
+Effective date: 1 January 2026
+Valid until: 31 December 2026     # hard end – flagged critical in Health once passed
+Review by: 30 June 2026           # soft reminder
+Audience: customer                # or: internal
+```
+
+## Measure it – don't take our word for it
+
+```bash
+python scripts/run_eval.py --pack all            # your configured LLM + embeddings → eval/results/report.md
+python scripts/run_eval.py --pack hr --no-judge  # skip the LLM faithfulness judge (saves API calls)
+python scripts/run_eval.py --pack all --check-bank   # verify the question banks themselves
+python scripts/calibrate.py --pack all           # measure the relevance threshold for YOUR embedding model → MIN_DENSE
+python scripts/bench_retrieval.py                # index build time and query latency on YOUR hardware
+python scripts/verify_receipt.py receipt.json --public-key <key>   # verify a receipt without trusting the app
+```
+Six banks (e-commerce 46 questions, HR 10, university 10, hotel 10, SaaS 9, clinic 9): recall/precision, answer correctness, false-refusal and abstention rates, conflict detection (and spurious conflicts), as-of-date detection, citation correctness, evidence-level share, receipt re-verification, LLM-judged faithfulness, latency. Report only what a run printed. Everything the UI showcases (starter questions, “try it” examples) is also in a bank – a test enforces it.
+
+## Tests and verification status
+
+```bash
+python -m unittest discover -s tests -t . -v     # 103 tests, offline (no keys, no network)
+```
+**Verified in the build environment (no internet, no API keys):** the unit/integration tests (ingestion, versioning, retrieval and access control, citation/claim/number checks, receipts incl. tamper and chain tests, as-of, clarification, guardrail, privacy, health audit, gap loop, export/retention, API auth/scopes/rate-limit/CORS over real sockets, calibration logic, feature-registry honesty); the website widget executed under Node with a fake DOM (including hostile server text rendered as inert text); every Streamlit page and flow executed against a *stub* of the Streamlit API; the evaluation harness across all six packs in offline mode; all question banks validated against their documents.
+**Not verified there:** a real Streamlit session and the visual design; Gemini or any live LLM (every LLM path is tested with scripted models, so real-model quality must be measured with `run_eval.py`); sentence-transformers retrieval quality and Hindi; the PyMuPDF path (pypdf/pdfium fallbacks were used); the widget in a real browser; Docker / Streamlit Cloud deployment.
+
+## Deployment
+
+* **Docker (recommended):** `docker compose up` → app on `:8501`, API + widget on `:8787`, shared data volume.
+* **Streamlit Community Cloud (demo only):** point at `app.py`; copy `requirements-lite.txt` over `requirements.txt` on a demo branch (no PyTorch; set `EMBEDDING_BACKEND=hashing`); secrets: `GEMINI_API_KEY`, `ADMIN_PASSWORD`, `AUTO_SEED_SAMPLES="1"`, `AUTO_SEED_PACK`. Storage is ephemeral (uploads, logs, receipts vanish on restart) and PyTorch may be tight on free-tier memory; the API/widget server can't run there.
+* Always set `ADMIN_PASSWORD` on anything public. Set `ALLOWED_ORIGINS` for the API.
+
+## Limitations
+
+* Explains documents only; it cannot know live order or account status (it says so and offers a human).
+* No OCR: scanned PDFs without a text layer are rejected with a clear message. PDF tables are flattened to text.
+* “Verified” means *supported by the cited text*, not that the document is correct – that is what Health helps with.
+* Receipts detect modification and removal inside the log; deleting only the newest receipts is detectable only if someone retained the latest hash (see docs/VERIFICATION.md).
+* The in-memory index is rebuilt after any document change (≈6 s at 50,000 passages); incremental updates are not built.
+* Single workspace, SQLite, two passwords – multi-tenant, roles and SSO are on the roadmap (docs/FEATURES.md), not built.
+* Hinglish/Hindi quality depends on the LLM and embedding model; the offline mode is lexical.
+* No license file is included yet – choose one before publishing.
+
+## Layout
+
+```
+app.py                       Streamlit router (Use · Manage · Grow, admin gate)
+pagely/                    config · db · ingest · embeddings · retrieval · llm · rag · trust · receipts · privacy · health · authoring
+                             compare · analytics · templates · features · dataio · calibrate · server · apikeys · ratelimit · ui/
+pagely/static/             widget.js · widget-demo.html
+sample_docs/  templates/     e-commerce documents · five more industry packs (all fictional)
+eval/                        test_bank.json (e-commerce) · packs/*.json
+scripts/                     run_eval · calibrate · bench_retrieval · verify_receipt · seed_demo · make_sample_docs · gen_features_doc
+tests/                       unit/integration tests · ui_smoke.py (stub Streamlit) · widget_smoke.js (fake DOM)
+docs/                        VERIFICATION.md · FEATURES.md (generated) · ADD_A_PACK.md · DEMO_SCRIPT.md · CASE_STUDY.md
+```

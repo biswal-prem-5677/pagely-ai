@@ -1,0 +1,17 @@
+# App (Streamlit) on :8501 and the REST API + website widget on :8787, sharing one data volume.
+services:
+  app:
+    build: .
+    ports: ["8501:8501"]
+    env_file: .env
+    environment: { PAGELY_DATA_DIR: /data }
+    volumes: ["pagely-data:/data"]
+  api:
+    build: .
+    command: ["python", "-m", "pagely.server", "--host", "0.0.0.0", "--port", "8787"]
+    ports: ["8787:8787"]
+    env_file: .env
+    environment: { PAGELY_DATA_DIR: /data }
+    volumes: ["pagely-data:/data"]
+volumes:
+  pagely-data: {}

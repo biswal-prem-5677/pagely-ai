@@ -1,0 +1,27 @@
+name: Bug report
+description: Something doesn't work as documented.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the question you asked and which pack or documents were loaded.
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: Version (git commit), Python version, LLM and embedding model (Settings → Engine), Docker or local.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or the receipt id
+      description: Never paste API keys or customer data.
+      render: shell

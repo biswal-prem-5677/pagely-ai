@@ -1,0 +1,12 @@
+# Lightweight install for demos and Streamlit Community Cloud: no PyTorch, keyword-style search.
+# Use with EMBEDDING_BACKEND=hashing. (Semantic and Hindi search need the full requirements.txt.)
+streamlit>=1.40
+numpy>=1.26
+pandas>=2.0
+pymupdf>=1.24
+pypdf>=4.0
+python-docx>=1.1
+google-genai>=1.0
+requests>=2.31
+python-dotenv>=1.0
+cryptography>=42
