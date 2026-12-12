@@ -1,0 +1,236 @@
+"""REST API + embeddable website widget (standard library only – no framework to install).
+
+    python -m pagely.server --port 8787
+
+Public:   GET /health · GET /widget.js · GET /widget-demo · GET /r/<receipt-id>   (printable, verifiable receipt)
+API key:  POST /v1/ask · POST /v1/feedback · POST /v1/escalate · GET /v1/config · GET /v1/suggestions · GET /v1/receipts/<id>
+          GET /v1/documents (employee-scope keys only)
+Send the key as `Authorization: Bearer pgl_…` or `X-API-Key: pgl_…`. Customer-scope keys can never read internal documents,
+whatever the request says. Create keys on the app's “Embed & API” page.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import uuid
+from dataclasses import dataclass, field
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from . import apikeys, db, receipts, suggestions
+from .config import settings
+from .ratelimit import limiter
+from .rag import Answer, Assistant, escalate
+
+STATIC = Path(__file__).parent / "static"
+MAX_BODY = 64 * 1024
+MAX_QUESTION = 1000
+
+
+@dataclass
+class Response:
+    status: int = 200
+    body: bytes = b""
+    headers: dict = field(default_factory=dict)
+
+
+def _json(status: int, obj) -> Response:
+    return Response(status, json.dumps(obj, ensure_ascii=False).encode("utf-8"), {"Content-Type": "application/json; charset=utf-8"})
+
+
+def _err(status: int, message: str, code: str = "error") -> Response:
+    return _json(status, {"error": {"code": code, "message": message}})
+
+
+def public_answer(ans: Answer) -> dict:
+    """What an API/widget client may see (no internal passages beyond the cited quotes)."""
+    t = ans.trust or {}
+    return {
+        "status": ans.status, "text": ans.text, "language": ans.language, "query_id": ans.query_id, "receipt_id": ans.receipt_id,
+        "as_of": ans.as_of, "as_of_note": ans.as_of_note, "needs_human": ans.needs_human, "needs_human_reason": ans.needs_human_reason,
+        "clarify_options": ans.clarify_options, "conflict": ans.conflict, "warnings": ans.warnings, "latency_ms": ans.latency_ms,
+        "citations": [{"sid": c.sid, "filename": c.filename, "page": c.page, "quote": c.quote, "version": c.version,
+                       "effective_date": c.effective_date, "doc_status": c.doc_status} for c in ans.citations],
+        "trust": {"level": t.get("level", "n/a"), "summary": t.get("summary", ""),
+                  "checks": [{"id": c["id"], "label": c["label"], "status": c["status"], "detail": c["detail"]} for c in t.get("checks", [])]},
+    }
+
+
+def _origin_header(origin: str | None) -> str | None:
+    allowed = settings().allowed_origins.strip()
+    if allowed == "*":
+        return "*"
+    if origin and origin in {o.strip() for o in allowed.split(",") if o.strip()}:
+        return origin
+    return None
+
+
+def _cors(resp: Response, origin: str | None) -> Response:
+    o = _origin_header(origin)
+    if o:
+        resp.headers["Access-Control-Allow-Origin"] = o
+        resp.headers["Vary"] = "Origin"
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    return resp
+
+
+def handle(method: str, raw_path: str, headers: dict, body: bytes = b"", client_ip: str = "") -> Response:
+    """Framework-independent request handler (unit-testable without sockets)."""
+    h = {k.lower(): v for k, v in headers.items()}
+    origin = h.get("origin")
+    try:
+        resp = _route(method.upper(), raw_path, h, body, client_ip)
+    except Exception as e:  # never leak internals
+        resp = _err(500, "Internal error.", "internal")
+        print("server error:", repr(e))
+    return _cors(resp, origin)
+
+
+def _route(method: str, raw_path: str, h: dict, body: bytes, ip: str) -> Response:
+    url = urlparse(raw_path)
+    path = url.path.rstrip("/") or "/"
+    if method == "OPTIONS":
+        return Response(204, b"", {"Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Authorization, Content-Type, X-API-Key", "Access-Control-Max-Age": "600"})
+
+    # ---------- public
+    if method == "GET" and path == "/health":
+        return _json(200, {"status": "ok"})
+    if method == "GET" and path == "/widget.js":
+        return Response(200, (STATIC / "widget.js").read_bytes(), {"Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=300"})
+    if method == "GET" and path == "/widget-demo":
+        key = (parse_qs(url.query).get("key") or [""])[0]
+        page = (STATIC / "widget-demo.html").read_text(encoding="utf-8").replace("__KEY__", re.sub(r"[^\w\-]", "", key))
+        return Response(200, page.encode(), {"Content-Type": "text/html; charset=utf-8"})
+    m = re.fullmatch(r"/r/(R-[0-9A-F]{10,32})", path)
+    if method == "GET" and m:
+        doc = receipts.export(m.group(1))
+        if not doc:
+            return _err(404, "Receipt not found.", "not_found")
+        return Response(200, receipts.receipt_html(doc, receipts.verify_receipt(doc)).encode(), {"Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store"})
+
+    # ---------- authenticated API
+    if not path.startswith("/v1/"):
+        return _err(404, "Not found.", "not_found")
+    auth = h.get("authorization", "")
+    secret = auth[7:].strip() if auth.lower().startswith("bearer ") else h.get("x-api-key", "").strip()
+    key = apikeys.verify(secret)
+    limit = settings().rate_limit_per_min
+    ok, wait = limiter.allow(f"key:{key['id']}" if key else f"ip:{ip}", limit)
+    if not ok:
+        r = _err(429, "Too many requests. Please slow down.", "rate_limited")
+        r.headers["Retry-After"] = str(int(wait) + 1)
+        return r
+    if not key:
+        return _err(401, "Missing or invalid API key.", "unauthorized")
+
+    if method == "GET" and path == "/v1/config":
+        s = settings()
+        return _json(200, {"business_name": s.business_name, "assistant_name": s.assistant_name, "welcome_message": s.welcome_message
+                           or f"Hi! Ask me anything about {s.business_name}.", "brand_color": s.brand_color, "support_email": s.support_email,
+                           "support_hours": s.support_hours, "scope": key["scope"]})
+    if method == "GET" and path == "/v1/suggestions":
+        auds = ("customer", "both") if key["scope"] == "customer" else ("customer", "internal", "both")
+        return _json(200, {"suggestions": suggestions.sample_suggestions(auds, 4)})
+    if method == "GET" and path == "/v1/documents":
+        if key["scope"] != "employee":
+            return _err(403, "This key cannot list documents.", "forbidden")
+        return _json(200, {"documents": [{k: d[k] for k in ("id", "filename", "title", "version", "effective_date", "status", "audience", "pages", "chunks")} for d in db.list_documents(ready_only=True)]})
+    m = re.fullmatch(r"/v1/receipts/(R-[0-9A-F]{10,32})", path)
+    if method == "GET" and m:
+        doc = receipts.export(m.group(1))
+        if not doc:
+            return _err(404, "Receipt not found.", "not_found")
+        v = receipts.verify_receipt(doc)
+        return _json(200, {"receipt": doc, "verification": {"verdict": v.verdict, "checks": [vars(c) for c in v.checks]}})
+
+    if method == "POST":
+        if len(body) > MAX_BODY:
+            return _err(413, "Request body too large.", "too_large")
+        try:
+            data = json.loads(body.decode("utf-8") or "{}")
+            assert isinstance(data, dict)
+        except Exception:
+            return _err(400, "Body must be a JSON object.", "bad_request")
+
+        if path == "/v1/ask":
+            q = str(data.get("question", "")).strip()
+            if not q:
+                return _err(400, "'question' is required.", "bad_request")
+            if len(q) > MAX_QUESTION:
+                return _err(400, f"'question' is limited to {MAX_QUESTION} characters.", "bad_request")
+            hist = [{"role": "user" if m_.get("role") == "user" else "assistant", "content": str(m_.get("content", ""))[:600]}
+                    for m_ in (data.get("history") or [])[-8:] if isinstance(m_, dict)]
+            mode = "employee" if (key["scope"] == "employee" and data.get("mode") == "employee") else "customer"
+            as_of = data.get("as_of") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(data.get("as_of") or "")) else None
+            sid = re.sub(r"[^\w\-]", "", str(data.get("session_id") or ""))[:64] or uuid.uuid4().hex[:12]
+            ans = Assistant().ask(q, history=hist, mode=mode, session_id=f"api:{sid}", as_of=as_of)
+            return _json(200, {"session_id": sid, "answer": public_answer(ans)})
+
+        if path == "/v1/feedback":
+            qid, val = str(data.get("query_id", "")), data.get("value")
+            if val not in (1, -1) or not re.fullmatch(r"q[0-9a-f]{10}", qid):
+                return _err(400, "'query_id' and 'value' (1 or -1) are required.", "bad_request")
+            db.set_feedback(qid, val)
+            return _json(200, {"ok": True})
+
+        if path == "/v1/escalate":
+            question = str(data.get("question", "")).strip()[:MAX_QUESTION]
+            if not question:
+                return _err(400, "'question' is required.", "bad_request")
+            ans = Answer(status=str(data.get("status") or "refused"), text=str(data.get("answer") or "")[:2000], question=question,
+                         query_id=str(data.get("query_id") or "") or None, receipt_id=str(data.get("receipt_id") or "") or None)
+            tid = escalate(ans, [], name=str(data.get("name", ""))[:80], contact=str(data.get("contact", ""))[:120], note=str(data.get("note", ""))[:1000])
+            return _json(200, {"ticket_id": tid})
+    return _err(404, "Not found.", "not_found")
+
+
+class _Handler(BaseHTTPRequestHandler):
+    server_version = "PagelyAPI/1"
+
+    def _serve(self, method: str) -> None:
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > MAX_BODY:
+            self.send_response(413)
+            self.end_headers()
+            return
+        body = self.rfile.read(n) if n else b""
+        r = handle(method, self.path, dict(self.headers.items()), body, self.client_address[0])
+        self.send_response(r.status)
+        for k, v in r.headers.items():
+            self.send_header(k, v)
+        self.send_header("Content-Length", str(len(r.body)))
+        self.end_headers()
+        if method != "HEAD":
+            self.wfile.write(r.body)
+
+    def do_GET(self):  # noqa: N802
+        self._serve("GET")
+
+    def do_POST(self):  # noqa: N802
+        self._serve("POST")
+
+    def do_OPTIONS(self):  # noqa: N802
+        self._serve("OPTIONS")
+
+    def log_message(self, fmt, *args):  # quiet by default
+        pass
+
+
+def make_server(host: str = "127.0.0.1", port: int = 8787) -> ThreadingHTTPServer:
+    db.init_db()
+    return ThreadingHTTPServer((host, port), _Handler)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description="Pagely AI REST API + website widget")
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=8787)
+    a = ap.parse_args()
+    srv = make_server(a.host, a.port)
+    print(f"Pagely API on http://{a.host}:{a.port}  (widget: /widget.js · demo: /widget-demo?key=<your key>)")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
