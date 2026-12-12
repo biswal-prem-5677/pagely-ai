@@ -1,0 +1,123 @@
+"""Feature registry behind the Plans page.
+
+Everything below is FREE right now (ENFORCE_TIERS is False – there is no enforcement code path at all yet).
+Tiers describe how features are *planned* to be packaged later; prices are not decided here.
+
+Honesty rules (enforced by tests/test_features.py):
+  * a feature with status "live" must list at least one automated test that proves it, and the test must exist;
+  * a feature with status "planned" must not list tests and is never presented as available.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+ENFORCE_TIERS = False   # flip only when billing exists; until then every live feature is available to everyone
+
+TIERS = {
+    "core": ("Core", "Open-source essentials: grounded answers, citations, honest refusal."),
+    "pro": ("Pro", "Trust, compliance and growth tools for a business running this in production."),
+    "business": ("Business", "Team and channel features."),
+    "enterprise": ("Enterprise", "Security, governance and deployment features for large organisations."),
+}
+
+
+@dataclass(frozen=True)
+class Feature:
+    id: str
+    name: str
+    summary: str
+    tier: str                    # core | pro | business | enterprise
+    status: str                  # live | planned
+    tests: tuple[str, ...] = ()  # "tests.test_module.TestClass.test_method"
+    where: str = ""              # where to find it in the app
+
+
+def _f(*a, **k) -> Feature:
+    return Feature(*a, **k)
+
+
+FEATURES: tuple[Feature, ...] = (
+    # ------------------------------------------------------------------ core
+    _f("citations", "Answers with page-level citations", "Every answer quotes the exact passage, document, page and version; the viewer highlights it in the original PDF.", "core", "live",
+       ("tests.test_core.TestAssistantWithFakeLLM.test_verified_answer",), "Ask"),
+    _f("refusal", "Honest refusal", "If the documents are silent the assistant says so instead of guessing; unverifiable answers are withheld.", "core", "live",
+       ("tests.test_core.TestAssistantWithFakeLLM.test_fabricated_citation_withholds_answer", "tests.test_core.TestAssistantWithFakeLLM.test_llm_not_called_when_nothing_relevant"), "Ask"),
+    _f("documents", "Document management", "Upload PDF, DOCX, TXT, MD, CSV; replace, delete (vectors really disappear), audience control.", "core", "live",
+       ("tests.test_core.TestIngestLifecycle.test_delete_removes_everything", "tests.test_core.TestIngestLifecycle.test_replace_document"), "Knowledge"),
+    _f("multilingual", "English, Hindi and Hinglish", "Ask in any of the three; answers stay grounded in the original-language documents.", "core", "live",
+       ("tests.test_core.TestAssistantWithFakeLLM.test_language_and_intents",), "Ask"),
+    _f("escalation", "Human escalation tickets", "One click turns an unanswered or sensitive question into a ticket with summary and transcript.", "core", "live",
+       ("tests.test_core.TestAnalyticsTicketsSuggestions.test_logging_analytics_and_tickets",), "Ask · Escalations"),
+    _f("analytics", "Question analytics", "Top questions, unanswered questions, document usage, latency, feedback.", "core", "live",
+       ("tests.test_core.TestAnalyticsTicketsSuggestions.test_logging_analytics_and_tickets",), "Insights"),
+    _f("packs", "Industry solution packs", "E-commerce, HR, university, hotel, SaaS docs and clinic admin: documents, branding, safety rules and evaluation questions in one click.", "core", "live",
+       ("tests.test_templates.TestTemplates.test_every_pack_loads_and_applies_its_settings",), "Home · Knowledge"),
+    # ------------------------------------------------------------------ pro (live)
+    _f("trust", "Claim-level evidence checks", "Each statement is checked against its cited passage; numbers must come from the sources. Shown as explicit pass/warn/fail checks, never a hidden score.", "pro", "live",
+       ("tests.test_trust.TestTrustChecks.test_fully_supported_answer_is_verified", "tests.test_trust.TestTrustChecks.test_unsupported_extra_claim_downgrades_level"), "Ask"),
+    _f("strict", "Strict verification mode", "Optionally withhold any answer that fails an evidence check or an independent second-pass verifier.", "pro", "live",
+       ("tests.test_trust.TestTrustChecks.test_independent_verifier_can_fail_and_strict_mode_withholds",), "Settings"),
+    _f("receipts", "Signed, tamper-evident answer receipts", "Every answer gets a hash-chained, signed receipt with the document hashes and quotes it relied on.", "pro", "live",
+       ("tests.test_trust.TestReceipts.test_issue_export_verify", "tests.test_trust.TestReceipts.test_tampering_is_detected", "tests.test_trust.TestReceipts.test_chain_detects_modification_and_deletion"), "Ask · Verify"),
+    _f("offline_verify", "Offline receipt verification", "Anyone can verify a receipt with the public key and a 100-line script – no need to trust the server.", "pro", "live",
+       ("tests.test_tools.TestReceiptVerifierScript.test_offline_verification_and_tamper_detection",), "scripts/verify_receipt.py"),
+    _f("as_of", "Time-travel answers (as of a date)", "Answers using the document versions in force on a date, e.g. the date of purchase, booking or joining.", "pro", "live",
+       ("tests.test_trust.TestAsOfDate.test_only_versions_in_force_are_used", "tests.test_trust.TestAsOfDate.test_date_in_question_is_detected"), "Ask"),
+    _f("conflicts", "Version conflict detection", "When old and new versions disagree, both are shown and the newer one identified – never silently picked.", "pro", "live",
+       ("tests.test_core.TestRetrievalAndAccess.test_siblings_surface_together", "tests.test_core.TestAssistantWithFakeLLM.test_conflict_requires_two_documents"), "Ask"),
+    _f("what_changed", "“What changed?” answers", "Questions about changes are answered from a verified side-by-side comparison with quotes from both versions.", "pro", "live",
+       ("tests.test_change.TestChangeQuestions.test_answered_from_comparison_with_evidence_from_both_versions",), "Ask · Knowledge"),
+    _f("clarify", "Clarifying questions", "Vague questions (“Can I return it?”) get a short question with tappable options instead of a guess.", "pro", "live",
+       ("tests.test_trust.TestClarification.test_vague_question_asks_instead_of_guessing",), "Ask"),
+    _f("health", "Knowledge Health audit", "Finds expired, stale, contradictory, duplicate or unsafe documents and recurring gaps – with the evidence for each finding.", "pro", "live",
+       ("tests.test_ops.TestHealthAudit.test_findings_and_status", "tests.test_ops.TestHealthAudit.test_contradiction_has_evidence_from_both_documents"), "Health"),
+    _f("gap_loop", "Gap-to-answer loop", "Turn unanswered questions into owner-approved, citable answers and re-test them on the spot.", "pro", "live",
+       ("tests.test_ops.TestGapToAnswerLoop.test_full_loop",), "Insights"),
+    _f("pii", "Personal-data shield", "Emails, phones, cards and ID numbers are masked before logs, receipts and (by default) the model.", "pro", "live",
+       ("tests.test_privacy.TestPrivacyInPipeline.test_masked_in_prompt_logs_and_receipt_but_not_in_ui_copy", "tests.test_privacy.TestRedaction.test_masks_personal_data"), "Settings"),
+    _f("guardrails", "Domain guardrails", "Built-in safety rule for clinics: administrative help only, medical advice is refused deterministically.", "pro", "live",
+       ("tests.test_trust.TestGuardrail.test_medical_guardrail",), "Settings"),
+    _f("injection_scan", "Document safety scan", "Flags prompt-injection text and sensitive identifiers inside uploaded documents.", "pro", "live",
+       ("tests.test_privacy.TestIngestFlags.test_injection_and_sensitive_ids_are_flagged",), "Knowledge · Health"),
+    _f("widget", "Website chat widget", "One script tag adds a chat bubble with citations, trust badge, receipt link, feedback and human handoff.", "pro", "live",
+       ("tests.test_server.TestWidgetScript.test_widget_runs_and_renders_hostile_text_as_text",), "Embed & API"),
+    _f("api", "REST API with keys and scopes", "Hashed API keys, customer/employee scopes, rate limiting and CORS allow-list.", "pro", "live",
+       ("tests.test_server.TestApi.test_scopes_protect_internal_documents", "tests.test_server.TestApi.test_rate_limit", "tests.test_server.TestApi.test_cors"), "Embed & API"),
+    _f("portability", "Data export and retention", "Download everything in open formats; auto-purge old logs without breaking the receipt chain; wipe on demand.", "pro", "live",
+       ("tests.test_ops.TestDataPortability.test_export_has_no_secrets", "tests.test_ops.TestDataPortability.test_retention_keeps_chain_verifiable_and_wipe_clears"), "Settings"),
+    _f("calibration", "Retrieval calibration", "Measures the relevance threshold from your own questions instead of guessing it.", "pro", "live",
+       ("tests.test_tools.TestCalibrationLogic.test_recommend_picks_highest_threshold_keeping_recall", "tests.test_tools.TestCalibrationLogic.test_keyword_coverage_cannot_inflate_the_recommendation"), "scripts/calibrate.py"),
+    _f("evaluation", "Evaluation harness with industry banks", "Re-measure recall, abstention, conflict detection, citation correctness and receipt integrity on your documents.", "pro", "live",
+       ("tests.test_templates.TestTemplates.test_banks_validate_against_documents",), "scripts/run_eval.py"),
+    # ------------------------------------------------------------------ planned (NOT available yet)
+    _f("workspaces", "Multiple workspaces", "Separate knowledge bases, branding and keys per brand, client or department.", "business", "planned"),
+    _f("roles", "Roles and approvals", "Editor / reviewer / admin roles; approval flow before a document or owner answer goes live.", "business", "planned"),
+    _f("connectors", "Auto-sync connectors", "Keep documents in sync with Google Drive, Notion, SharePoint or a website crawl.", "business", "planned"),
+    _f("channels", "WhatsApp, Slack and Teams channels", "Answer where customers and staff already are.", "business", "planned"),
+    _f("helpdesk", "Helpdesk integrations", "Create tickets in Zendesk, Freshdesk or Jira Service Management.", "business", "planned"),
+    _f("reports", "Scheduled health and insight reports", "Weekly email of gaps, stale documents and unanswered questions.", "business", "planned"),
+    _f("whitelabel", "White-label and custom domain", "Remove Pagely branding; serve the widget and receipts from your domain.", "business", "planned"),
+    _f("sso", "SSO / SAML and SCIM", "Single sign-on and automatic user provisioning.", "enterprise", "planned"),
+    _f("siem", "Audit-log streaming", "Stream receipts and admin actions to a SIEM.", "enterprise", "planned"),
+    _f("residency", "Private deployment and data residency", "Dedicated or on-prem deployment with a private model.", "enterprise", "planned"),
+)
+
+BY_ID = {f.id: f for f in FEATURES}
+
+
+def is_enabled(feature_id: str, plan: str = "free") -> bool:
+    """Everything live is enabled for everyone while ENFORCE_TIERS is False."""
+    f = BY_ID[feature_id]
+    if f.status != "live":
+        return False
+    return True if not ENFORCE_TIERS else TIER_RANK[f.tier] <= TIER_RANK.get(plan, 0)
+
+
+TIER_RANK = {"core": 0, "pro": 1, "business": 2, "enterprise": 3, "free": 0}
+
+
+def by_tier() -> dict[str, list[Feature]]:
+    out: dict[str, list[Feature]] = {t: [] for t in TIERS}
+    for f in FEATURES:
+        out[f.tier].append(f)
+    return out

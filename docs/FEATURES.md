@@ -1,0 +1,70 @@
+# Features and plans
+
+_Generated from `pagely/features.py` by `scripts/gen_features_doc.py` – do not edit by hand._
+
+**Everything marked Live is free today.** Tiers describe how features are *planned* to be packaged later; prices are not decided and nothing is locked (`ENFORCE_TIERS = False`). Every live feature lists the automated tests that prove it (`tests/test_features.py` fails if a listed test does not exist). Planned features make no claims and are not available.
+
+**25 live · 10 planned**
+
+## Core
+
+_Open-source essentials: grounded answers, citations, honest refusal._
+
+| Feature | What it does | Status | Where | Verified by |
+|---|---|---|---|---|
+| **Answers with page-level citations** | Every answer quotes the exact passage, document, page and version; the viewer highlights it in the original PDF. | Live · free now | Ask | `test_core.TestAssistantWithFakeLLM.test_verified_answer` |
+| **Honest refusal** | If the documents are silent the assistant says so instead of guessing; unverifiable answers are withheld. | Live · free now | Ask | `test_core.TestAssistantWithFakeLLM.test_fabricated_citation_withholds_answer`<br>`test_core.TestAssistantWithFakeLLM.test_llm_not_called_when_nothing_relevant` |
+| **Document management** | Upload PDF, DOCX, TXT, MD, CSV; replace, delete (vectors really disappear), audience control. | Live · free now | Knowledge | `test_core.TestIngestLifecycle.test_delete_removes_everything`<br>`test_core.TestIngestLifecycle.test_replace_document` |
+| **English, Hindi and Hinglish** | Ask in any of the three; answers stay grounded in the original-language documents. | Live · free now | Ask | `test_core.TestAssistantWithFakeLLM.test_language_and_intents` |
+| **Human escalation tickets** | One click turns an unanswered or sensitive question into a ticket with summary and transcript. | Live · free now | Ask · Escalations | `test_core.TestAnalyticsTicketsSuggestions.test_logging_analytics_and_tickets` |
+| **Question analytics** | Top questions, unanswered questions, document usage, latency, feedback. | Live · free now | Insights | `test_core.TestAnalyticsTicketsSuggestions.test_logging_analytics_and_tickets` |
+| **Industry solution packs** | E-commerce, HR, university, hotel, SaaS docs and clinic admin: documents, branding, safety rules and evaluation questions in one click. | Live · free now | Home · Knowledge | `test_templates.TestTemplates.test_every_pack_loads_and_applies_its_settings` |
+
+## Pro
+
+_Trust, compliance and growth tools for a business running this in production._
+
+| Feature | What it does | Status | Where | Verified by |
+|---|---|---|---|---|
+| **Claim-level evidence checks** | Each statement is checked against its cited passage; numbers must come from the sources. Shown as explicit pass/warn/fail checks, never a hidden score. | Live · free now | Ask | `test_trust.TestTrustChecks.test_fully_supported_answer_is_verified`<br>`test_trust.TestTrustChecks.test_unsupported_extra_claim_downgrades_level` |
+| **Strict verification mode** | Optionally withhold any answer that fails an evidence check or an independent second-pass verifier. | Live · free now | Settings | `test_trust.TestTrustChecks.test_independent_verifier_can_fail_and_strict_mode_withholds` |
+| **Signed, tamper-evident answer receipts** | Every answer gets a hash-chained, signed receipt with the document hashes and quotes it relied on. | Live · free now | Ask · Verify | `test_trust.TestReceipts.test_issue_export_verify`<br>`test_trust.TestReceipts.test_tampering_is_detected`<br>`test_trust.TestReceipts.test_chain_detects_modification_and_deletion` |
+| **Offline receipt verification** | Anyone can verify a receipt with the public key and a 100-line script – no need to trust the server. | Live · free now | scripts/verify_receipt.py | `test_tools.TestReceiptVerifierScript.test_offline_verification_and_tamper_detection` |
+| **Time-travel answers (as of a date)** | Answers using the document versions in force on a date, e.g. the date of purchase, booking or joining. | Live · free now | Ask | `test_trust.TestAsOfDate.test_only_versions_in_force_are_used`<br>`test_trust.TestAsOfDate.test_date_in_question_is_detected` |
+| **Version conflict detection** | When old and new versions disagree, both are shown and the newer one identified – never silently picked. | Live · free now | Ask | `test_core.TestRetrievalAndAccess.test_siblings_surface_together`<br>`test_core.TestAssistantWithFakeLLM.test_conflict_requires_two_documents` |
+| **“What changed?” answers** | Questions about changes are answered from a verified side-by-side comparison with quotes from both versions. | Live · free now | Ask · Knowledge | `test_change.TestChangeQuestions.test_answered_from_comparison_with_evidence_from_both_versions` |
+| **Clarifying questions** | Vague questions (“Can I return it?”) get a short question with tappable options instead of a guess. | Live · free now | Ask | `test_trust.TestClarification.test_vague_question_asks_instead_of_guessing` |
+| **Knowledge Health audit** | Finds expired, stale, contradictory, duplicate or unsafe documents and recurring gaps – with the evidence for each finding. | Live · free now | Health | `test_ops.TestHealthAudit.test_findings_and_status`<br>`test_ops.TestHealthAudit.test_contradiction_has_evidence_from_both_documents` |
+| **Gap-to-answer loop** | Turn unanswered questions into owner-approved, citable answers and re-test them on the spot. | Live · free now | Insights | `test_ops.TestGapToAnswerLoop.test_full_loop` |
+| **Personal-data shield** | Emails, phones, cards and ID numbers are masked before logs, receipts and (by default) the model. | Live · free now | Settings | `test_privacy.TestPrivacyInPipeline.test_masked_in_prompt_logs_and_receipt_but_not_in_ui_copy`<br>`test_privacy.TestRedaction.test_masks_personal_data` |
+| **Domain guardrails** | Built-in safety rule for clinics: administrative help only, medical advice is refused deterministically. | Live · free now | Settings | `test_trust.TestGuardrail.test_medical_guardrail` |
+| **Document safety scan** | Flags prompt-injection text and sensitive identifiers inside uploaded documents. | Live · free now | Knowledge · Health | `test_privacy.TestIngestFlags.test_injection_and_sensitive_ids_are_flagged` |
+| **Website chat widget** | One script tag adds a chat bubble with citations, trust badge, receipt link, feedback and human handoff. | Live · free now | Embed & API | `test_server.TestWidgetScript.test_widget_runs_and_renders_hostile_text_as_text` |
+| **REST API with keys and scopes** | Hashed API keys, customer/employee scopes, rate limiting and CORS allow-list. | Live · free now | Embed & API | `test_server.TestApi.test_scopes_protect_internal_documents`<br>`test_server.TestApi.test_rate_limit`<br>`test_server.TestApi.test_cors` |
+| **Data export and retention** | Download everything in open formats; auto-purge old logs without breaking the receipt chain; wipe on demand. | Live · free now | Settings | `test_ops.TestDataPortability.test_export_has_no_secrets`<br>`test_ops.TestDataPortability.test_retention_keeps_chain_verifiable_and_wipe_clears` |
+| **Retrieval calibration** | Measures the relevance threshold from your own questions instead of guessing it. | Live · free now | scripts/calibrate.py | `test_tools.TestCalibrationLogic.test_recommend_picks_highest_threshold_keeping_recall`<br>`test_tools.TestCalibrationLogic.test_keyword_coverage_cannot_inflate_the_recommendation` |
+| **Evaluation harness with industry banks** | Re-measure recall, abstention, conflict detection, citation correctness and receipt integrity on your documents. | Live · free now | scripts/run_eval.py | `test_templates.TestTemplates.test_banks_validate_against_documents` |
+
+## Business
+
+_Team and channel features._
+
+| Feature | What it does | Status | Where | Verified by |
+|---|---|---|---|---|
+| **Multiple workspaces** | Separate knowledge bases, branding and keys per brand, client or department. | Planned · not available | – | – |
+| **Roles and approvals** | Editor / reviewer / admin roles; approval flow before a document or owner answer goes live. | Planned · not available | – | – |
+| **Auto-sync connectors** | Keep documents in sync with Google Drive, Notion, SharePoint or a website crawl. | Planned · not available | – | – |
+| **WhatsApp, Slack and Teams channels** | Answer where customers and staff already are. | Planned · not available | – | – |
+| **Helpdesk integrations** | Create tickets in Zendesk, Freshdesk or Jira Service Management. | Planned · not available | – | – |
+| **Scheduled health and insight reports** | Weekly email of gaps, stale documents and unanswered questions. | Planned · not available | – | – |
+| **White-label and custom domain** | Remove Pagely branding; serve the widget and receipts from your domain. | Planned · not available | – | – |
+
+## Enterprise
+
+_Security, governance and deployment features for large organisations._
+
+| Feature | What it does | Status | Where | Verified by |
+|---|---|---|---|---|
+| **SSO / SAML and SCIM** | Single sign-on and automatic user provisioning. | Planned · not available | – | – |
+| **Audit-log streaming** | Stream receipts and admin actions to a SIEM. | Planned · not available | – | – |
+| **Private deployment and data residency** | Dedicated or on-prem deployment with a private model. | Planned · not available | – | – |
