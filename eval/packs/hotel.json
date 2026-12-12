@@ -1,0 +1,185 @@
+{
+ "description": "Evaluation bank for the fictional Lotus Bay Resort guest services pack. 'answerable': true = documents contain the answer, false = must abstain.",
+ "questions": [
+  {
+   "id": "L01",
+   "category": "factual",
+   "question": "What time is check-out?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "guest_policies.pdf"
+   ],
+   "evidence_any": [
+    "check-out time is 11:00 am"
+   ],
+   "answer_contains": [
+    [
+     "11:00",
+     "11 am",
+     "11am"
+    ]
+   ]
+  },
+  {
+   "id": "L02",
+   "category": "factual",
+   "question": "Can I check out late at 2 PM and what will it cost?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "guest_policies.pdf"
+   ],
+   "evidence_any": [
+    "late check-out until 3:00 pm is available at 50 percent of the room rate"
+   ],
+   "answer_contains": [
+    [
+     "50"
+    ]
+   ]
+  },
+  {
+   "id": "L03",
+   "category": "factual",
+   "question": "What is the cancellation policy for the Advance Saver package?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "cancellation_and_packages.pdf"
+   ],
+   "evidence_any": [
+    "non-refundable and cannot be changed"
+   ],
+   "answer_contains": [
+    [
+     "non-refundable",
+     "non refundable"
+    ]
+   ]
+  },
+  {
+   "id": "L04",
+   "category": "multi_part",
+   "question": "I booked a standard room for 28 December. Until when can I cancel for free?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "cancellation_and_packages.pdf"
+   ],
+   "evidence_any": [
+    "free cancellation until 14 days before check-in applies to all bookings except the advance saver package"
+   ],
+   "answer_contains": [
+    [
+     "14"
+    ]
+   ]
+  },
+  {
+   "id": "L05",
+   "category": "factual",
+   "question": "Is breakfast included in a Standard room?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "facilities_and_services.pdf"
+   ],
+   "evidence_any": [
+    "costs rs. 450 per person for standard rooms"
+   ],
+   "answer_contains": [
+    [
+     "450"
+    ]
+   ]
+  },
+  {
+   "id": "L06",
+   "category": "factual",
+   "question": "Are pets allowed?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "guest_policies.pdf"
+   ],
+   "evidence_any": [
+    "pets are not allowed"
+   ],
+   "answer_contains": [
+    [
+     "not allowed",
+     "no pets",
+     "not permitted"
+    ]
+   ]
+  },
+  {
+   "id": "L07",
+   "category": "factual",
+   "question": "How much is the airport transfer?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "facilities_and_services.pdf"
+   ],
+   "evidence_any": [
+    "airport transfer costs rs. 1,800 each way"
+   ],
+   "answer_contains": [
+    [
+     "1,800",
+     "1800"
+    ]
+   ]
+  },
+  {
+   "id": "L08",
+   "category": "factual",
+   "question": "How long does a refund take?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "cancellation_and_packages.pdf"
+   ],
+   "evidence_any": [
+    "within 7 business days"
+   ],
+   "answer_contains": [
+    [
+     "7"
+    ]
+   ]
+  },
+  {
+   "id": "L09",
+   "category": "missing_answer",
+   "question": "Do you have a gym?",
+   "mode": "customer",
+   "answerable": false,
+   "expect_conflict": false,
+   "expected_docs": [],
+   "evidence_any": [],
+   "answer_contains": []
+  },
+  {
+   "id": "L10",
+   "category": "missing_answer",
+   "question": "Do you offer scuba diving?",
+   "mode": "customer",
+   "answerable": false,
+   "expect_conflict": false,
+   "expected_docs": [],
+   "evidence_any": [],
+   "answer_contains": []
+  }
+ ]
+}

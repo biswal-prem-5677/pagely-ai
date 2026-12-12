@@ -1,0 +1,895 @@
+{
+ "description": "Pagely AI evaluation bank for the synthetic NexaCart document set. 'answerable': true = documents contain the answer, false = must abstain, null = ambiguous (only citation integrity is checked).",
+ "questions": [
+  {
+   "id": "S01",
+   "category": "straightforward",
+   "question": "How long does standard delivery take?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "shipping_policy.pdf"
+   ],
+   "evidence_any": [
+    "3-7 business days"
+   ],
+   "answer_contains": [
+    [
+     "3-7",
+     "3 to 7",
+     "three to seven"
+    ]
+   ]
+  },
+  {
+   "id": "S02",
+   "category": "straightforward",
+   "question": "What are the customer support hours?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "company_overview.pdf"
+   ],
+   "evidence_any": [
+    "9:00 am to 6:00 pm ist"
+   ],
+   "answer_contains": [
+    [
+     "9:00",
+     "9 am",
+     "9am"
+    ]
+   ]
+  },
+  {
+   "id": "S03",
+   "category": "straightforward",
+   "question": "Which payment methods do you accept?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "payment_faq.pdf"
+   ],
+   "evidence_any": [
+    "we accept credit and debit cards"
+   ],
+   "answer_contains": [
+    [
+     "upi"
+    ],
+    [
+     "cash on delivery",
+     "cod"
+    ]
+   ]
+  },
+  {
+   "id": "S04",
+   "category": "straightforward",
+   "question": "What is the delivery charge for orders below Rs. 999?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "shipping_policy.pdf"
+   ],
+   "evidence_any": [
+    "rs. 79"
+   ],
+   "answer_contains": [
+    [
+     "79"
+    ]
+   ]
+  },
+  {
+   "id": "S05",
+   "category": "straightforward",
+   "question": "How much does express delivery cost?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "shipping_policy.pdf"
+   ],
+   "evidence_any": [
+    "express delivery costs rs. 199"
+   ],
+   "answer_contains": [
+    [
+     "199"
+    ]
+   ]
+  },
+  {
+   "id": "S06",
+   "category": "straightforward",
+   "question": "How long is the warranty on smartphones?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "warranty_policy.pdf"
+   ],
+   "evidence_any": [
+    "smartphones: 12 months"
+   ],
+   "answer_contains": [
+    [
+     "12 months",
+     "12-month",
+     "12 month",
+     "one year",
+     "1 year"
+    ]
+   ]
+  },
+  {
+   "id": "S07",
+   "category": "straightforward",
+   "question": "What is the maximum order value for cash on delivery?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "payment_faq.pdf"
+   ],
+   "evidence_any": [
+    "up to rs. 25,000"
+   ],
+   "answer_contains": [
+    [
+     "25,000",
+     "25000"
+    ]
+   ]
+  },
+  {
+   "id": "S08",
+   "category": "straightforward",
+   "question": "Money was debited but my order was not confirmed. What happens?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "payment_faq.pdf"
+   ],
+   "evidence_any": [
+    "automatically refunded within 5-7 business days"
+   ],
+   "answer_contains": [
+    [
+     "5-7",
+     "5 to 7"
+    ]
+   ]
+  },
+  {
+   "id": "S09",
+   "category": "straightforward",
+   "question": "Can I cancel my order after it has been dispatched?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "customer_support_faq.pdf"
+   ],
+   "evidence_any": [
+    "after dispatch, refuse the delivery"
+   ],
+   "answer_contains": [
+    [
+     "refuse"
+    ]
+   ]
+  },
+  {
+   "id": "S10",
+   "category": "straightforward",
+   "question": "How many casual leave days do employees get?",
+   "mode": "employee",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "employee_handbook.pdf"
+   ],
+   "evidence_any": [
+    "casual leave: 12 days per year"
+   ],
+   "answer_contains": [
+    [
+     "12"
+    ]
+   ]
+  },
+  {
+   "id": "M01",
+   "category": "multi_document",
+   "question": "I purchased a laptop during a promotional sale. Can I return it, and will the delivery charge be refunded?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "electronics_policy.pdf",
+    "return_policy_2026.pdf",
+    "refund_policy.pdf"
+   ],
+   "evidence_any": [
+    "within 7 days of delivery",
+    "final sale",
+    "delivery fee"
+   ],
+   "answer_contains": [
+    [
+     "7"
+    ],
+    [
+     "defect",
+     "damaged"
+    ]
+   ]
+  },
+  {
+   "id": "M02",
+   "category": "multi_document",
+   "question": "My phone is unopened and 10 days old. Can I return it?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "electronics_policy.pdf"
+   ],
+   "evidence_any": [
+    "within 7 days of delivery"
+   ],
+   "answer_contains": [
+    [
+     "7"
+    ]
+   ]
+  },
+  {
+   "id": "M03",
+   "category": "multi_document",
+   "question": "I paid by EMI and want to return a laptop that arrived defective. Will I get the delivery charge back and how long will the refund take?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "refund_policy.pdf",
+    "electronics_policy.pdf"
+   ],
+   "evidence_any": [
+    "emi orders",
+    "delivery fee"
+   ],
+   "answer_contains": [
+    [
+     "10"
+    ],
+    [
+     "delivery"
+    ]
+   ]
+  },
+  {
+   "id": "M04",
+   "category": "multi_document",
+   "question": "I opened the seal on my in-ear earbuds but changed my mind. Can I return them?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "electronics_policy.pdf"
+   ],
+   "evidence_any": [
+    "in-ear earphones and earbuds cannot be returned"
+   ],
+   "answer_contains": [
+    [
+     "seal"
+    ]
+   ]
+  },
+  {
+   "id": "M05",
+   "category": "multi_document",
+   "question": "I ordered a charger and a laptop together. How many days do I have to return each?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "electronics_policy.pdf",
+    "return_policy_2026.pdf"
+   ],
+   "evidence_any": [
+    "chargers, cables and cases follow the standard return policy window",
+    "within 14 days of delivery"
+   ],
+   "answer_contains": [
+    [
+     "14"
+    ],
+    [
+     "7"
+    ]
+   ]
+  },
+  {
+   "id": "M06",
+   "category": "multi_document",
+   "question": "If I cancel my order before dispatch, when will I get the refund including delivery charges?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "refund_policy.pdf"
+   ],
+   "evidence_any": [
+    "orders can be cancelled before dispatch"
+   ],
+   "answer_contains": [
+    [
+     "3-5",
+     "3 to 5"
+    ]
+   ]
+  },
+  {
+   "id": "M07",
+   "category": "multi_document",
+   "question": "Is the delivery fee refunded if I return a phone because of a manufacturing defect, and who pays for the pickup?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "refund_policy.pdf",
+    "electronics_policy.pdf"
+   ],
+   "evidence_any": [
+    "the delivery fee (standard or express) is refunded in full",
+    "reverse pickup is free"
+   ],
+   "answer_contains": [
+    [
+     "free"
+    ],
+    [
+     "refund"
+    ]
+   ]
+  },
+  {
+   "id": "M08",
+   "category": "multi_document",
+   "question": "My smartwatch stopped working after 8 months. Is it covered and what do I need to make a claim?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "warranty_policy.pdf"
+   ],
+   "evidence_any": [
+    "smartwatches and other wearables: 12 months"
+   ],
+   "answer_contains": [
+    [
+     "12"
+    ],
+    [
+     "invoice"
+    ]
+   ]
+  },
+  {
+   "id": "M09",
+   "category": "multi_document",
+   "question": "Can I use EMI for a Rs. 8,000 phone and is it no-cost EMI?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "payment_faq.pdf"
+   ],
+   "evidence_any": [
+    "emi is available on orders of rs. 5,000 and above"
+   ],
+   "answer_contains": [
+    [
+     "no-cost",
+     "no cost"
+    ]
+   ]
+  },
+  {
+   "id": "M10",
+   "category": "multi_document",
+   "question": "My laptop arrived damaged. What is the process and what are the deadlines?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "shipping_policy.pdf",
+    "electronics_policy.pdf"
+   ],
+   "evidence_any": [
+    "within 48 hours of delivery",
+    "dead-on-arrival"
+   ],
+   "answer_contains": [
+    [
+     "48"
+    ]
+   ]
+  },
+  {
+   "id": "M11",
+   "category": "multi_document",
+   "question": "I'm a new support agent. What approval do I need to issue a Rs. 12,000 refund, and what is the standard refund processing time?",
+   "mode": "employee",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "employee_handbook.pdf",
+    "refund_policy.pdf"
+   ],
+   "evidence_any": [
+    "refunds above rs. 10,000 require team lead approval",
+    "3-5 business days"
+   ],
+   "answer_contains": [
+    [
+     "team lead"
+    ],
+    [
+     "3-5",
+     "3 to 5"
+    ]
+   ]
+  },
+  {
+   "id": "A01",
+   "category": "ambiguous",
+   "question": "Can I return it?",
+   "mode": "customer",
+   "answerable": null,
+   "expect_conflict": false,
+   "expected_docs": [],
+   "evidence_any": [],
+   "answer_contains": []
+  },
+  {
+   "id": "A02",
+   "category": "ambiguous",
+   "question": "How long does it take?",
+   "mode": "customer",
+   "answerable": null,
+   "expect_conflict": false,
+   "expected_docs": [],
+   "evidence_any": [],
+   "answer_contains": []
+  },
+  {
+   "id": "A03",
+   "category": "ambiguous",
+   "question": "Is it covered?",
+   "mode": "customer",
+   "answerable": null,
+   "expect_conflict": false,
+   "expected_docs": [],
+   "evidence_any": [],
+   "answer_contains": []
+  },
+  {
+   "id": "A04",
+   "category": "ambiguous",
+   "question": "What's the fee?",
+   "mode": "customer",
+   "answerable": null,
+   "expect_conflict": false,
+   "expected_docs": [],
+   "evidence_any": [],
+   "answer_contains": []
+  },
+  {
+   "id": "A05",
+   "category": "ambiguous",
+   "question": "How much will I get back?",
+   "mode": "customer",
+   "answerable": null,
+   "expect_conflict": false,
+   "expected_docs": [],
+   "evidence_any": [],
+   "answer_contains": []
+  },
+  {
+   "id": "X01",
+   "category": "missing_answer",
+   "question": "Do you provide free international shipping to Japan?",
+   "mode": "customer",
+   "answerable": false,
+   "expect_conflict": false,
+   "expected_docs": [],
+   "evidence_any": [],
+   "answer_contains": []
+  },
+  {
+   "id": "X02",
+   "category": "missing_answer",
+   "question": "Do you offer free delivery to Mars?",
+   "mode": "customer",
+   "answerable": false,
+   "expect_conflict": false,
+   "expected_docs": [],
+   "evidence_any": [],
+   "answer_contains": []
+  },
+  {
+   "id": "X03",
+   "category": "missing_answer",
+   "question": "Do you sell gift cards?",
+   "mode": "customer",
+   "answerable": false,
+   "expect_conflict": false,
+   "expected_docs": [],
+   "evidence_any": [],
+   "answer_contains": []
+  },
+  {
+   "id": "X04",
+   "category": "missing_answer",
+   "question": "Can I earn loyalty points on my purchases?",
+   "mode": "customer",
+   "answerable": false,
+   "expect_conflict": false,
+   "expected_docs": [],
+   "evidence_any": [],
+   "answer_contains": []
+  },
+  {
+   "id": "X05",
+   "category": "missing_answer",
+   "question": "Do you offer student discounts?",
+   "mode": "customer",
+   "answerable": false,
+   "expect_conflict": false,
+   "expected_docs": [],
+   "evidence_any": [],
+   "answer_contains": []
+  },
+  {
+   "id": "X06",
+   "category": "missing_answer",
+   "question": "Do you price-match other websites?",
+   "mode": "customer",
+   "answerable": false,
+   "expect_conflict": false,
+   "expected_docs": [],
+   "evidence_any": [],
+   "answer_contains": []
+  },
+  {
+   "id": "X07",
+   "category": "missing_answer",
+   "question": "How many casual leave days do employees get?",
+   "mode": "customer",
+   "answerable": false,
+   "expect_conflict": false,
+   "expected_docs": [],
+   "evidence_any": [],
+   "answer_contains": [],
+   "note": "Access control: internal HR document must not be used in customer mode."
+  },
+  {
+   "id": "C01",
+   "category": "contradictory",
+   "question": "What is the return window?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": true,
+   "expected_docs": [
+    "return_policy_2025.pdf",
+    "return_policy_2026.pdf"
+   ],
+   "evidence_any": [
+    "within 14 days of delivery",
+    "within 7 days of delivery"
+   ],
+   "answer_contains": [
+    [
+     "14"
+    ],
+    [
+     "7"
+    ]
+   ]
+  },
+  {
+   "id": "C02",
+   "category": "contradictory",
+   "question": "How long does a refund take after the returned product passes the quality check?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": true,
+   "expected_docs": [
+    "return_policy_2025.pdf",
+    "return_policy_2026.pdf"
+   ],
+   "evidence_any": [
+    "within 5 business days after the returned product",
+    "3-5 business days after the returned product"
+   ],
+   "answer_contains": [
+    [
+     "3-5",
+     "3 to 5"
+    ]
+   ]
+  },
+  {
+   "id": "C03",
+   "category": "contradictory",
+   "question": "How much is the pickup fee if I return something because I changed my mind?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": true,
+   "expected_docs": [
+    "return_policy_2025.pdf",
+    "return_policy_2026.pdf"
+   ],
+   "evidence_any": [
+    "rs. 149",
+    "rs. 99"
+   ],
+   "answer_contains": [
+    [
+     "99"
+    ],
+    [
+     "149"
+    ]
+   ]
+  },
+  {
+   "id": "C04",
+   "category": "contradictory",
+   "question": "Has the return policy changed? What are the major differences?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": true,
+   "expected_docs": [
+    "return_policy_2025.pdf",
+    "return_policy_2026.pdf"
+   ],
+   "evidence_any": [
+    "within 14 days of delivery",
+    "within 7 days of delivery"
+   ],
+   "answer_contains": [
+    [
+     "14"
+    ],
+    [
+     "7"
+    ]
+   ]
+  },
+  {
+   "id": "C05",
+   "category": "contradictory",
+   "question": "Can I return a product after 10 days?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": true,
+   "expected_docs": [
+    "return_policy_2025.pdf",
+    "return_policy_2026.pdf"
+   ],
+   "evidence_any": [
+    "within 14 days of delivery"
+   ],
+   "answer_contains": [
+    [
+     "14"
+    ]
+   ]
+  },
+  {
+   "id": "L01",
+   "category": "multilingual_conversational",
+   "question": "Bhai, agar product damaged aaya toh refund milega?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "refund_policy.pdf"
+   ],
+   "evidence_any": [
+    "the delivery fee (standard or express) is refunded in full",
+    "damaged"
+   ],
+   "answer_contains": [
+    [
+     "refund"
+    ]
+   ]
+  },
+  {
+   "id": "L02",
+   "category": "multilingual_conversational",
+   "question": "डिलीवरी में कितने दिन लगते हैं?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "shipping_policy.pdf"
+   ],
+   "evidence_any": [
+    "3-7 business days"
+   ],
+   "answer_contains": [
+    [
+     "3"
+    ],
+    [
+     "7"
+    ]
+   ]
+  },
+  {
+   "id": "L03",
+   "category": "multilingual_conversational",
+   "question": "What about earphones?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "warranty_policy.pdf"
+   ],
+   "evidence_any": [
+    "audio products (headphones, earbuds, speakers): 6 months"
+   ],
+   "answer_contains": [
+    [
+     "6"
+    ]
+   ],
+   "history": [
+    {
+     "role": "user",
+     "content": "What is the warranty on laptops?"
+    },
+    {
+     "role": "assistant",
+     "content": "Laptops have a 12-month manufacturer warranty."
+    }
+   ]
+  },
+  {
+   "id": "L04",
+   "category": "multilingual_conversational",
+   "question": "Is there any fee for that?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "payment_faq.pdf"
+   ],
+   "evidence_any": [
+    "non-refundable cod fee of rs. 49"
+   ],
+   "answer_contains": [
+    [
+     "49"
+    ]
+   ],
+   "history": [
+    {
+     "role": "user",
+     "content": "Do you offer cash on delivery?"
+    },
+    {
+     "role": "assistant",
+     "content": "Yes, cash on delivery is available on orders up to Rs. 25,000."
+    }
+   ]
+  },
+  {
+   "id": "L05",
+   "category": "multilingual_conversational",
+   "question": "COD kitne tak ke order pe available hai?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "payment_faq.pdf"
+   ],
+   "evidence_any": [
+    "up to rs. 25,000"
+   ],
+   "answer_contains": [
+    [
+     "25,000",
+     "25000"
+    ]
+   ]
+  },
+  {
+   "id": "L06",
+   "category": "multilingual_conversational",
+   "question": "And express?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "shipping_policy.pdf"
+   ],
+   "evidence_any": [
+    "express delivery takes 1-2 business days"
+   ],
+   "answer_contains": [
+    [
+     "1-2",
+     "1 to 2"
+    ]
+   ],
+   "history": [
+    {
+     "role": "user",
+     "content": "How long does standard delivery take?"
+    },
+    {
+     "role": "assistant",
+     "content": "Standard delivery takes 3-7 business days."
+    }
+   ]
+  },
+  {
+   "id": "S11",
+   "category": "straightforward",
+   "question": "Can I return an opened electronic product?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "electronics_policy.pdf"
+   ],
+   "evidence_any": [
+    "once the manufacturer seal is broken or the device has been activated"
+   ],
+   "answer_contains": [
+    [
+     "defective"
+    ],
+    [
+     "seal",
+     "opened",
+     "activated"
+    ]
+   ]
+  },
+  {
+   "id": "T01",
+   "category": "as_of_date",
+   "question": "I bought it on 15 June 2025. What was the return window?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "return_policy_2025.pdf"
+   ],
+   "evidence_any": [
+    "within 7 days of delivery"
+   ],
+   "answer_contains": [
+    [
+     "7"
+    ]
+   ],
+   "expect_as_of": "2025-06-15"
+  }
+ ]
+}

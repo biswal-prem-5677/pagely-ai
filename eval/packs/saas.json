@@ -1,0 +1,178 @@
+{
+ "description": "Evaluation bank for the fictional TaskPilot product documentation pack. 'answerable': true = documents contain the answer, false = must abstain.",
+ "questions": [
+  {
+   "id": "T01",
+   "category": "contradictory",
+   "question": "Which port does TaskPilot listen on by default?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": true,
+   "expected_docs": [
+    "install_guide_v4_2.pdf",
+    "install_guide_v4_3.pdf"
+   ],
+   "evidence_any": [
+    "port 8080 by default",
+    "port 8443"
+   ],
+   "answer_contains": [
+    [
+     "8443"
+    ],
+    [
+     "8080"
+    ]
+   ]
+  },
+  {
+   "id": "T02",
+   "category": "multi_part",
+   "question": "What does error E-2040 mean and how do I fix it?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "troubleshooting.pdf"
+   ],
+   "evidence_any": [
+    "renew the license under billing and then license"
+   ],
+   "answer_contains": [
+    [
+     "license"
+    ],
+    [
+     "billing"
+    ]
+   ]
+  },
+  {
+   "id": "T03",
+   "category": "factual",
+   "question": "How do I fix an SSO redirect loop?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "troubleshooting.pdf"
+   ],
+   "evidence_any": [
+    "callback url in your identity provider is exactly"
+   ],
+   "answer_contains": [
+    [
+     "callback"
+    ]
+   ]
+  },
+  {
+   "id": "T04",
+   "category": "factual",
+   "question": "How much RAM does TaskPilot need?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "install_guide_v4_3.pdf"
+   ],
+   "evidence_any": [
+    "4 gb ram minimum"
+   ],
+   "answer_contains": [
+    [
+     "4 gb"
+    ]
+   ]
+  },
+  {
+   "id": "T05",
+   "category": "factual",
+   "question": "My dashboards are slow. What can I change?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "troubleshooting.pdf"
+   ],
+   "evidence_any": [
+    "increase worker_concurrency from the default value of 4 to 8"
+   ],
+   "answer_contains": [
+    [
+     "worker_concurrency"
+    ]
+   ]
+  },
+  {
+   "id": "T06",
+   "category": "factual",
+   "question": "What was removed in version 4.3?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "release_notes.pdf"
+   ],
+   "evidence_any": [
+    "api v1 has been removed"
+   ],
+   "answer_contains": [
+    [
+     "api v1"
+    ]
+   ]
+  },
+  {
+   "id": "T07",
+   "category": "missing_answer",
+   "question": "Does TaskPilot have a mobile app?",
+   "mode": "customer",
+   "answerable": false,
+   "expect_conflict": false,
+   "expected_docs": [],
+   "evidence_any": [],
+   "answer_contains": []
+  },
+  {
+   "id": "T08",
+   "category": "as_of_date",
+   "question": "I installed TaskPilot on 2026-04-10. Which Node.js version did the install guide require then?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "install_guide_v4_2.pdf"
+   ],
+   "evidence_any": [
+    "node.js 18 or later"
+   ],
+   "answer_contains": [
+    [
+     "18"
+    ]
+   ],
+   "expect_as_of": "2026-04-10"
+  },
+  {
+   "id": "T09",
+   "category": "factual",
+   "question": "What is the command to create the first administrator?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "install_guide_v4_3.pdf",
+    "install_guide_v4_2.pdf"
+   ],
+   "evidence_any": [
+    "taskpilot admin create"
+   ],
+   "answer_contains": [
+    [
+     "taskpilot admin create"
+    ]
+   ]
+  }
+ ]
+}

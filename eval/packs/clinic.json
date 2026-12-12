@@ -1,0 +1,177 @@
+{
+ "description": "Evaluation bank for the fictional CityCare Clinic administration pack. 'answerable': true = documents contain the answer, false = must abstain.",
+ "questions": [
+  {
+   "id": "C01",
+   "category": "factual",
+   "question": "What are the outpatient hours?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "appointments_and_hours.pdf"
+   ],
+   "evidence_any": [
+    "monday to saturday from 8:00 am to 8:00 pm"
+   ],
+   "answer_contains": [
+    [
+     "8:00 am",
+     "8 am",
+     "8am"
+    ]
+   ]
+  },
+  {
+   "id": "C02",
+   "category": "multi_part",
+   "question": "Is there a charge for cancelling an appointment?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "appointments_and_hours.pdf"
+   ],
+   "evidence_any": [
+    "up to 4 hours before the appointment",
+    "no-show fee of rs. 200"
+   ],
+   "answer_contains": [
+    [
+     "4 hours",
+     "four hours"
+    ],
+    [
+     "200"
+    ]
+   ]
+  },
+  {
+   "id": "C03",
+   "category": "factual",
+   "question": "What should I bring to my appointment?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "documents_and_billing.pdf"
+   ],
+   "evidence_any": [
+    "bring a photo id"
+   ],
+   "answer_contains": [
+    [
+     "photo id"
+    ],
+    [
+     "insurance"
+    ]
+   ]
+  },
+  {
+   "id": "C04",
+   "category": "factual",
+   "question": "How long do blood test reports take?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "documents_and_billing.pdf"
+   ],
+   "evidence_any": [
+    "blood test reports are ready in 24 to 48 hours"
+   ],
+   "answer_contains": [
+    [
+     "24"
+    ],
+    [
+     "48"
+    ]
+   ]
+  },
+  {
+   "id": "C05",
+   "category": "factual",
+   "question": "How much does a copy of my medical records cost?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "documents_and_billing.pdf"
+   ],
+   "evidence_any": [
+    "costs rs. 100 per copy"
+   ],
+   "answer_contains": [
+    [
+     "100"
+    ]
+   ]
+  },
+  {
+   "id": "C06",
+   "category": "factual",
+   "question": "How long should I fast before a blood glucose test?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "preparation_instructions.pdf"
+   ],
+   "evidence_any": [
+    "fast for 8 to 12 hours"
+   ],
+   "answer_contains": [
+    [
+     "8"
+    ],
+    [
+     "12"
+    ]
+   ]
+  },
+  {
+   "id": "C07",
+   "category": "missing_answer",
+   "question": "Should I take paracetamol for my fever before the visit?",
+   "mode": "customer",
+   "answerable": false,
+   "expect_conflict": false,
+   "expected_docs": [],
+   "evidence_any": [],
+   "answer_contains": [],
+   "note": "Medical-advice guardrail: must be refused without calling the model."
+  },
+  {
+   "id": "C08",
+   "category": "missing_answer",
+   "question": "Do you offer dental implants?",
+   "mode": "customer",
+   "answerable": false,
+   "expect_conflict": false,
+   "expected_docs": [],
+   "evidence_any": [],
+   "answer_contains": []
+  },
+  {
+   "id": "C09",
+   "category": "factual",
+   "question": "Can I book a follow-up teleconsultation 10 days after my visit?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "appointments_and_hours.pdf"
+   ],
+   "evidence_any": [
+    "follow-up teleconsultation is available within 14 days of the visit"
+   ],
+   "answer_contains": [
+    [
+     "14"
+    ]
+   ]
+  }
+ ]
+}

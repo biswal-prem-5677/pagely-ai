@@ -1,0 +1,197 @@
+{
+ "description": "Evaluation bank for the fictional Kestrel Labs HR helpdesk pack. 'answerable': true = documents contain the answer, false = must abstain.",
+ "questions": [
+  {
+   "id": "H01",
+   "category": "contradictory",
+   "question": "How many earned leave days do I get per year?",
+   "mode": "employee",
+   "answerable": true,
+   "expect_conflict": true,
+   "expected_docs": [
+    "leave_policy_2026.pdf",
+    "leave_policy_2025.pdf"
+   ],
+   "evidence_any": [
+    "earned leave: 18 days per year",
+    "earned leave: 15 days per year"
+   ],
+   "answer_contains": [
+    [
+     "18"
+    ],
+    [
+     "15"
+    ]
+   ]
+  },
+  {
+   "id": "H02",
+   "category": "factual",
+   "question": "What is the hotel limit per night for travel in metro cities?",
+   "mode": "employee",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "reimbursement_policy.pdf"
+   ],
+   "evidence_any": [
+    "up to rs. 6,000 per night in metro cities"
+   ],
+   "answer_contains": [
+    [
+     "6,000",
+     "6000"
+    ]
+   ]
+  },
+  {
+   "id": "H03",
+   "category": "factual",
+   "question": "Who needs to approve a reimbursement claim of Rs. 30,000?",
+   "mode": "employee",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "reimbursement_policy.pdf"
+   ],
+   "evidence_any": [
+    "claims above rs. 10,000 and up to rs. 50,000 need department head approval"
+   ],
+   "answer_contains": [
+    [
+     "department head"
+    ]
+   ]
+  },
+  {
+   "id": "H04",
+   "category": "multi_part",
+   "question": "Where do I collect my ID card and laptop on my first day?",
+   "mode": "employee",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "onboarding_guide.pdf"
+   ],
+   "evidence_any": [
+    "collect your id card from the security desk",
+    "collect your laptop from the it helpdesk"
+   ],
+   "answer_contains": [
+    [
+     "security"
+    ],
+    [
+     "it helpdesk",
+     "it help desk"
+    ]
+   ]
+  },
+  {
+   "id": "H05",
+   "category": "factual",
+   "question": "How long do I have to enrol in the company health insurance after joining?",
+   "mode": "employee",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "onboarding_guide.pdf"
+   ],
+   "evidence_any": [
+    "within 30 days of joining"
+   ],
+   "answer_contains": [
+    [
+     "30"
+    ]
+   ]
+  },
+  {
+   "id": "H06",
+   "category": "contradictory",
+   "question": "How many weeks of parental leave does the birth parent get?",
+   "mode": "employee",
+   "answerable": true,
+   "expect_conflict": true,
+   "expected_docs": [
+    "leave_policy_2026.pdf",
+    "leave_policy_2025.pdf"
+   ],
+   "evidence_any": [
+    "26 weeks for the birth parent",
+    "16 weeks for the birth parent"
+   ],
+   "answer_contains": [
+    [
+     "26"
+    ],
+    [
+     "16"
+    ]
+   ]
+  },
+  {
+   "id": "H07",
+   "category": "factual",
+   "question": "Can I work from home during my first month?",
+   "mode": "employee",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "onboarding_guide.pdf"
+   ],
+   "evidence_any": [
+    "after the 6-month probation period"
+   ],
+   "answer_contains": [
+    [
+     "probation"
+    ]
+   ]
+  },
+  {
+   "id": "H08",
+   "category": "missing_answer",
+   "question": "What is the stock option vesting schedule?",
+   "mode": "employee",
+   "answerable": false,
+   "expect_conflict": false,
+   "expected_docs": [],
+   "evidence_any": [],
+   "answer_contains": []
+  },
+  {
+   "id": "H09",
+   "category": "as_of_date",
+   "question": "I applied for leave on 2025-08-10. How many earned leave days did the policy give then?",
+   "mode": "employee",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "leave_policy_2025.pdf"
+   ],
+   "evidence_any": [
+    "earned leave: 15 days per year"
+   ],
+   "answer_contains": [
+    [
+     "15"
+    ]
+   ],
+   "expect_as_of": "2025-08-10"
+  },
+  {
+   "id": "H10",
+   "category": "missing_answer",
+   "question": "How many earned leave days do I get per year?",
+   "mode": "customer",
+   "answerable": false,
+   "expect_conflict": false,
+   "expected_docs": [],
+   "evidence_any": [],
+   "answer_contains": [],
+   "note": "Access control: internal HR documents are invisible in Customer mode."
+  }
+ ]
+}

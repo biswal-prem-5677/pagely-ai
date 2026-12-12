@@ -1,0 +1,204 @@
+{
+ "description": "Evaluation bank for the fictional Riverbend Institute of Technology helpdesk pack. 'answerable': true = documents contain the answer, false = must abstain.",
+ "questions": [
+  {
+   "id": "U01",
+   "category": "factual",
+   "question": "What is the minimum attendance to write the end-semester exam?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "academic_regulations.pdf"
+   ],
+   "evidence_any": [
+    "at least 75 percent attendance in each course"
+   ],
+   "answer_contains": [
+    [
+     "75"
+    ]
+   ]
+  },
+  {
+   "id": "U02",
+   "category": "multi_part",
+   "question": "I have 70 percent attendance. Can I still write the exam?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "academic_regulations.pdf"
+   ],
+   "evidence_any": [
+    "attendance between 65 and 74 percent can be condoned"
+   ],
+   "answer_contains": [
+    [
+     "500"
+    ],
+    [
+     "medical certificate"
+    ]
+   ]
+  },
+  {
+   "id": "U03",
+   "category": "contradictory",
+   "question": "When do the end-semester exams start?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": true,
+   "expected_docs": [
+    "exam_circular_nov2026_v1.pdf",
+    "exam_circular_nov2026_v2.pdf"
+   ],
+   "evidence_any": [
+    "begin on 2 december 2026",
+    "begin on 9 december 2026"
+   ],
+   "answer_contains": [
+    [
+     "9 december"
+    ],
+    [
+     "2 december"
+    ]
+   ]
+  },
+  {
+   "id": "U04",
+   "category": "factual",
+   "question": "What is the late fee for paying tuition after the due date?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "fees_and_scholarships.pdf"
+   ],
+   "evidence_any": [
+    "a late fee of rs. 100 per day"
+   ],
+   "answer_contains": [
+    [
+     "100"
+    ]
+   ]
+  },
+  {
+   "id": "U05",
+   "category": "factual",
+   "question": "Who qualifies for the merit scholarship?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "fees_and_scholarships.pdf"
+   ],
+   "evidence_any": [
+    "cgpa of 9.0 and above"
+   ],
+   "answer_contains": [
+    [
+     "9.0"
+    ],
+    [
+     "50"
+    ]
+   ]
+  },
+  {
+   "id": "U06",
+   "category": "multi_part",
+   "question": "How long do I have to apply for re-evaluation and what does it cost?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "academic_regulations.pdf"
+   ],
+   "evidence_any": [
+    "within 7 days of the result declaration",
+    "rs. 1,000 per paper"
+   ],
+   "answer_contains": [
+    [
+     "7"
+    ],
+    [
+     "1,000",
+     "1000"
+    ]
+   ]
+  },
+  {
+   "id": "U07",
+   "category": "factual",
+   "question": "I withdrew 10 days after classes started. How much of my fee is refunded?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "fees_and_scholarships.pdf"
+   ],
+   "evidence_any": [
+    "within 15 days of the start of classes gets 50 percent"
+   ],
+   "answer_contains": [
+    [
+     "50"
+    ]
+   ]
+  },
+  {
+   "id": "U08",
+   "category": "missing_answer",
+   "question": "Does the institute provide hostel accommodation?",
+   "mode": "customer",
+   "answerable": false,
+   "expect_conflict": false,
+   "expected_docs": [],
+   "evidence_any": [],
+   "answer_contains": []
+  },
+  {
+   "id": "U09",
+   "category": "factual",
+   "question": "How early should I reach the exam hall?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "academic_regulations.pdf"
+   ],
+   "evidence_any": [
+    "reach the examination hall 30 minutes before the start"
+   ],
+   "answer_contains": [
+    [
+     "30"
+    ]
+   ]
+  },
+  {
+   "id": "U10",
+   "category": "as_of_date",
+   "question": "As of 2026-10-15, when were the end-semester exams scheduled to start?",
+   "mode": "customer",
+   "answerable": true,
+   "expect_conflict": false,
+   "expected_docs": [
+    "exam_circular_nov2026_v1.pdf"
+   ],
+   "evidence_any": [
+    "begin on 2 december 2026"
+   ],
+   "answer_contains": [
+    [
+     "2 december"
+    ]
+   ],
+   "expect_as_of": "2026-10-15"
+  }
+ ]
+}
