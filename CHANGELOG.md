@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 – security, operations and honesty pass
+- **Fixed (found by load testing):** a race that created several receipt-signing keys when requests arrived together, leaving early receipts unverifiable; a listen queue of 5 that reset connections under bursts.
+- **Security:** model output sanitised (no images/HTML/ungrounded URLs); per-client and per-key rate limits, daily question cap, request timeouts and size limits, trusted-proxy handling, CSP and other headers, sign-in throttling, owner-only data files, Streamlit telemetry off, non-root containers, compose requires `ADMIN_PASSWORD`, Dependabot.
+- **Operations:** verified backup/restore (`scripts/backup.py`), `/health?deep=1`, opt-in JSON request logs, `scripts/loadtest_api.py`, `docs/DEPLOY.md`, `docs/PRIVACY.md`, `docs/PRODUCTION_READINESS.md`, `docs/COMPETITIVE_ANALYSIS.md`.
+- **Quality gates:** config-file tests (found a YAML syntax error in the CI workflow), documentation-consistency tests, static undefined-name check.
+- Renamed from the working title to **Pagely AI**.
+
 ## 0.1.0 – first version
 
 **Answers you can verify**

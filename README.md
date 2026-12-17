@@ -35,6 +35,8 @@ Or use **your own documents**: upload PDF, DOCX, TXT, MD or CSV. Your situation 
 | Needs a developer to embed | One `<script>` tag: widget with sources, trust badge, receipt link, feedback, human handoff; REST API with scoped keys | Embed & API |
 | Sends everything to the model | Emails, phones, cards, ID numbers masked before logs, receipts and (by default) the model; export / retention / wipe | Settings |
 
+> **Honest context.** None of these ideas is new on its own: signed answer receipts exist in open-source libraries, version-aware retrieval is an active research area, and verification workflows exist in knowledge tools. Large vendors are far ahead on channels, integrations, scale and compliance. Pagely AI's bet is the *combination* – evidence-first, self-hosted, free, and ready to run per industry. See **[docs/COMPETITIVE_ANALYSIS.md](docs/COMPETITIVE_ANALYSIS.md)** for a sourced comparison and **[docs/PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md)** for what is and isn't production-ready.
+
 ## Quick start
 
 ```bash
@@ -106,7 +108,9 @@ Environment variables / `.env` (see `.env.example`); branding, safety, privacy a
 | Embeddings / retrieval | `EMBEDDING_BACKEND`, `EMBEDDING_MODEL`, `MIN_DENSE`, `RERANKER` (optional cross-encoder), `TOP_K`, `CHUNK_CHARS` |
 | Trust | `VERIFY_WITH_LLM`, `STRICT_VERIFICATION`, `RECEIPT_SECRET`, `REVIEW_DAYS` |
 | Privacy | `REDACT_LOGS`, `REDACT_LLM`, `RETENTION_DAYS`, `GUARDRAIL` |
-| Access | `ADMIN_PASSWORD`, `EMPLOYEE_PASSCODE`, `ALLOWED_ORIGINS`, `RATE_LIMIT_PER_MIN` |
+| Access | `ADMIN_PASSWORD` (compose requires it), `EMPLOYEE_PASSCODE`, `ALLOWED_ORIGINS` |
+| Abuse / cost | `RATE_LIMIT_PER_MIN` (per client IP), `KEY_RATE_LIMIT_PER_MIN` (per API key), `DAILY_QUESTION_CAP`, `TRUST_PROXY_HOPS`, `LOG_REQUESTS` |
+| Storage | `PAGELY_DATA_DIR`, `MAX_UPLOAD_MB` |
 | Demo | `AUTO_SEED_SAMPLES=1`, `AUTO_SEED_PACK=ecommerce` |
 
 Write document headers like this and answers can say which version applies, and when it expires:
@@ -134,16 +138,19 @@ Six banks (e-commerce 46 questions, HR 10, university 10, hotel 10, SaaS 9, clin
 ## Tests and verification status
 
 ```bash
-python -m unittest discover -s tests -t . -v     # 103 tests, offline (no keys, no network)
+python -m unittest discover -s tests -t . -v     # 130+ tests, offline (no keys, no network)
+python scripts/check_names.py                    # static check: names used but never defined
+python scripts/loadtest_api.py --key pgl_…       # load-test a running API server
 ```
-**Verified in the build environment (no internet, no API keys):** the unit/integration tests (ingestion, versioning, retrieval and access control, citation/claim/number checks, receipts incl. tamper and chain tests, as-of, clarification, guardrail, privacy, health audit, gap loop, export/retention, API auth/scopes/rate-limit/CORS over real sockets, calibration logic, feature-registry honesty); the website widget executed under Node with a fake DOM (including hostile server text rendered as inert text); every Streamlit page and flow executed against a *stub* of the Streamlit API; the evaluation harness across all six packs in offline mode; all question banks validated against their documents.
-**Not verified there:** a real Streamlit session and the visual design; Gemini or any live LLM (every LLM path is tested with scripted models, so real-model quality must be measured with `run_eval.py`); sentence-transformers retrieval quality and Hindi; the PyMuPDF path (pypdf/pdfium fallbacks were used); the widget in a real browser; Docker / Streamlit Cloud deployment.
+**Verified in the build environment (no internet, no API keys):** the unit/integration tests (ingestion, versioning, retrieval and access control, citation/claim/number checks, receipts incl. tamper, chain and concurrency tests, as-of, clarification, guardrail, privacy, output sanitising, health audit, gap loop, export/retention, backup/restore with hostile archives, API auth/scopes/rate limits/headers/proxy handling over real sockets, calibration logic, config files, feature-registry honesty, documentation consistency); the website widget executed under Node with a fake DOM (hostile server text rendered as inert text); every Streamlit page and flow executed against a *stub* of the Streamlit API that enforces Streamlit's structural rules; the evaluation harness across all six packs in offline mode; a **load test of a real server process: 1,200 requests at 4–64 concurrent clients, zero errors, and all 1,200 receipts verified in an intact chain** (load testing found and we fixed a signing-key race and a connection-queue limit).
+**Not verified there:** a real Streamlit session and the visual design; Gemini or any live LLM (every LLM path is tested with scripted models, so real-model quality must be measured with `run_eval.py`); sentence-transformers retrieval quality and Hindi; the real PyMuPDF library (a faithful fake exercises that code path); the widget in a real browser; building the Docker image; GitHub CI; any independent security review.
 
-## Deployment
+## Deployment and operations
 
-* **Docker (recommended):** `docker compose up` → app on `:8501`, API + widget on `:8787`, shared data volume.
-* **Streamlit Community Cloud (demo only):** point at `app.py`; copy `requirements-lite.txt` over `requirements.txt` on a demo branch (no PyTorch; set `EMBEDDING_BACKEND=hashing`); secrets: `GEMINI_API_KEY`, `ADMIN_PASSWORD`, `AUTO_SEED_SAMPLES="1"`, `AUTO_SEED_PACK`. Storage is ephemeral (uploads, logs, receipts vanish on restart) and PyTorch may be tight on free-tier memory; the API/widget server can't run there.
-* Always set `ADMIN_PASSWORD` on anything public. Set `ALLOWED_ORIGINS` for the API.
+* **Docker (recommended):** `docker compose up -d --build` → app on `127.0.0.1:8501`, API + widget on `127.0.0.1:8787`, shared data volume, non-root, health-checked, **refuses to start without `ADMIN_PASSWORD`**. Put a TLS reverse proxy in front.
+* Full guide with proxy config, backups (`scripts/backup.py`), upgrades, monitoring, measured capacity and a security checklist: **[docs/DEPLOY.md](docs/DEPLOY.md)**.
+* Where data goes and what is stored: **[docs/PRIVACY.md](docs/PRIVACY.md)**.
+* **Streamlit Community Cloud (demo only):** see DEPLOY.md – ephemeral storage, no API/widget server, use `requirements-lite.txt`.
 
 ## Limitations
 
@@ -152,20 +159,20 @@ python -m unittest discover -s tests -t . -v     # 103 tests, offline (no keys, 
 * “Verified” means *supported by the cited text*, not that the document is correct – that is what Health helps with.
 * Receipts detect modification and removal inside the log; deleting only the newest receipts is detectable only if someone retained the latest hash (see docs/VERIFICATION.md).
 * The in-memory index is rebuilt after any document change (≈6 s at 50,000 passages); incremental updates are not built.
-* Single workspace, SQLite, two passwords – multi-tenant, roles and SSO are on the roadmap (docs/FEATURES.md), not built.
+* One shared admin password (throttled; no MFA/SSO), single workspace, SQLite on one node (no high availability) – multi-tenant, roles and SSO are on the roadmap (docs/FEATURES.md), not built.
 * Hinglish/Hindi quality depends on the LLM and embedding model; the offline mode is lexical.
-* No license file is included yet – choose one before publishing.
+* No license file is included yet – choose one before publishing. No compliance certifications; no independent security review.
 
 ## Layout
 
 ```
 app.py                       Streamlit router (Use · Manage · Grow, admin gate)
-pagely/                    config · db · ingest · embeddings · retrieval · llm · rag · trust · receipts · privacy · health · authoring
+pagely/                    config · db · ingest · embeddings · retrieval · llm · rag · trust · receipts · privacy · sanitize · health · authoring
                              compare · analytics · templates · features · dataio · calibrate · server · apikeys · ratelimit · ui/
 pagely/static/             widget.js · widget-demo.html
 sample_docs/  templates/     e-commerce documents · five more industry packs (all fictional)
 eval/                        test_bank.json (e-commerce) · packs/*.json
-scripts/                     run_eval · calibrate · bench_retrieval · verify_receipt · seed_demo · make_sample_docs · gen_features_doc
+scripts/                     run_eval · calibrate · bench_retrieval · loadtest_api · backup · verify_receipt · check_names · seed_demo · make_sample_docs · gen_features_doc
 tests/                       unit/integration tests · ui_smoke.py (stub Streamlit) · widget_smoke.js (fake DOM)
-docs/                        VERIFICATION.md · FEATURES.md (generated) · ADD_A_PACK.md · DEMO_SCRIPT.md · CASE_STUDY.md
+docs/                        VERIFICATION · DEPLOY · PRIVACY · PRODUCTION_READINESS · COMPETITIVE_ANALYSIS · FEATURES (generated) · ADD_A_PACK · DEMO_SCRIPT · CASE_STUDY
 ```
