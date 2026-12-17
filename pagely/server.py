@@ -11,8 +11,10 @@ whatever the request says. Create keys on the app's “Embed & API” page.
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import json
 import re
+import time
 import uuid
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -67,13 +69,47 @@ def _origin_header(origin: str | None) -> str | None:
     return None
 
 
-def _cors(resp: Response, origin: str | None) -> Response:
+HTML_CSP = {
+    "receipt": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "demo": "default-src 'self'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+}
+
+
+def _secure(resp: Response, origin: str | None, path: str) -> Response:
+    """CORS + defensive headers on every response."""
     o = _origin_header(origin)
     if o:
         resp.headers["Access-Control-Allow-Origin"] = o
         resp.headers["Vary"] = "Origin"
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("Referrer-Policy", "no-referrer")
+    ctype = resp.headers.get("Content-Type", "")
+    if ctype.startswith("text/html"):
+        resp.headers["Content-Security-Policy"] = HTML_CSP["receipt" if path.startswith("/r/") else "demo"]
+        resp.headers["X-Frame-Options"] = "DENY"
+        resp.headers.setdefault("Cache-Control", "no-store")
+    elif ctype.startswith("application/json"):
+        resp.headers.setdefault("Cache-Control", "no-store")
     return resp
+
+
+def resolve_client_ip(headers: dict, peer: str, hops: int) -> str:
+    """Client IP for rate limiting. X-Forwarded-For is honoured only for the configured number of trusted proxies
+    (the entry added by the nearest trusted proxy is the right-most one a client cannot forge)."""
+    if hops <= 0:
+        return peer
+    xff = {k.lower(): v for k, v in headers.items()}.get("x-forwarded-for", "")
+    parts = [p.strip() for p in xff.split(",") if p.strip()]
+    if len(parts) < hops:
+        return peer
+    try:
+        return str(ipaddress.ip_address(parts[-hops]))
+    except ValueError:
+        return peer
+
+
+def _seconds_to_utc_midnight() -> int:
+    return int(86400 - (time.time() % 86400)) + 1
 
 
 def handle(method: str, raw_path: str, headers: dict, body: bytes = b"", client_ip: str = "") -> Response:
@@ -85,7 +121,7 @@ def handle(method: str, raw_path: str, headers: dict, body: bytes = b"", client_
     except Exception as e:  # never leak internals
         resp = _err(500, "Internal error.", "internal")
         print("server error:", repr(e))
-    return _cors(resp, origin)
+    return _secure(resp, origin, urlparse(raw_path).path)
 
 
 def _route(method: str, raw_path: str, h: dict, body: bytes, ip: str) -> Response:
@@ -96,6 +132,21 @@ def _route(method: str, raw_path: str, h: dict, body: bytes, ip: str) -> Respons
 
     # ---------- public
     if method == "GET" and path == "/health":
+        if "deep" in parse_qs(url.query):
+            checks = {}
+            try:
+                with db.connect() as c:
+                    c.execute("SELECT 1 FROM documents LIMIT 1")
+                checks["database"] = True
+            except Exception:
+                checks["database"] = False
+            try:
+                receipts.get_signer()
+                checks["signing_key"] = True
+            except Exception:
+                checks["signing_key"] = False
+            ok = all(checks.values())
+            return _json(200 if ok else 503, {"status": "ok" if ok else "degraded", "checks": checks})
         return _json(200, {"status": "ok"})
     if method == "GET" and path == "/widget.js":
         return Response(200, (STATIC / "widget.js").read_bytes(), {"Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=300"})
@@ -115,15 +166,20 @@ def _route(method: str, raw_path: str, h: dict, body: bytes, ip: str) -> Respons
         return _err(404, "Not found.", "not_found")
     auth = h.get("authorization", "")
     secret = auth[7:].strip() if auth.lower().startswith("bearer ") else h.get("x-api-key", "").strip()
-    key = apikeys.verify(secret)
-    limit = settings().rate_limit_per_min
-    ok, wait = limiter.allow(f"key:{key['id']}" if key else f"ip:{ip}", limit)
-    if not ok:
+    st = settings()
+    ip_ok, wait = limiter.allow(f"ip:{ip}", st.rate_limit_per_min)    # per client: one abuser cannot exhaust a shared (public) key
+    if not ip_ok:
         r = _err(429, "Too many requests. Please slow down.", "rate_limited")
         r.headers["Retry-After"] = str(int(wait) + 1)
         return r
+    key = apikeys.verify(secret)
     if not key:
         return _err(401, "Missing or invalid API key.", "unauthorized")
+    key_ok, wait = limiter.allow(f"key:{key['id']}", st.key_rate_limit_per_min)   # per key: all visitors together
+    if not key_ok:
+        r = _err(429, "This key is receiving too many requests.", "rate_limited")
+        r.headers["Retry-After"] = str(int(wait) + 1)
+        return r
 
     if method == "GET" and path == "/v1/config":
         s = settings()
@@ -158,6 +214,10 @@ def _route(method: str, raw_path: str, h: dict, body: bytes, ip: str) -> Respons
             q = str(data.get("question", "")).strip()
             if not q:
                 return _err(400, "'question' is required.", "bad_request")
+            if st.daily_question_cap and db.questions_today() >= st.daily_question_cap:
+                r = _err(429, "The daily question limit has been reached. Please try again tomorrow.", "daily_limit")
+                r.headers["Retry-After"] = str(_seconds_to_utc_midnight())
+                return r
             if len(q) > MAX_QUESTION:
                 return _err(400, f"'question' is limited to {MAX_QUESTION} characters.", "bad_request")
             hist = [{"role": "user" if m_.get("role") == "user" else "assistant", "content": str(m_.get("content", ""))[:600]}
@@ -188,22 +248,30 @@ def _route(method: str, raw_path: str, h: dict, body: bytes, ip: str) -> Respons
 
 class _Handler(BaseHTTPRequestHandler):
     server_version = "PagelyAPI/1"
+    timeout = 20  # seconds: a stalled or slow-loris client cannot hold a thread forever
 
     def _serve(self, method: str) -> None:
-        n = int(self.headers.get("Content-Length") or 0)
-        if n > MAX_BODY:
-            self.send_response(413)
-            self.end_headers()
-            return
-        body = self.rfile.read(n) if n else b""
-        r = handle(method, self.path, dict(self.headers.items()), body, self.client_address[0])
+        t0 = time.time()
+        st = settings()
+        ip = resolve_client_ip(dict(self.headers.items()), self.client_address[0], st.trust_proxy_hops)
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = -1
+        if n < 0 or n > MAX_BODY:
+            r = _secure(_err(400 if n < 0 else 413, "Invalid or too large request body.", "bad_request" if n < 0 else "too_large"), self.headers.get("Origin"), self.path)
+            body = b""
+        else:
+            body = self.rfile.read(n) if n else b""
+            r = handle(method, self.path, dict(self.headers.items()), body, ip)
+        if st.log_requests:  # logged BEFORE the response goes out so the line always exists once a client has seen the reply; no headers, query strings, keys or bodies are logged
+            print(json.dumps({"t": int(t0), "ip": ip, "method": method, "path": urlparse(self.path).path, "status": r.status, "ms": int((time.time() - t0) * 1000)}), flush=True)
         self.send_response(r.status)
         for k, v in r.headers.items():
             self.send_header(k, v)
         self.send_header("Content-Length", str(len(r.body)))
         self.end_headers()
-        if method != "HEAD":
-            self.wfile.write(r.body)
+        self.wfile.write(r.body)
 
     def do_GET(self):  # noqa: N802
         self._serve("GET")
@@ -214,13 +282,18 @@ class _Handler(BaseHTTPRequestHandler):
     def do_OPTIONS(self):  # noqa: N802
         self._serve("OPTIONS")
 
-    def log_message(self, fmt, *args):  # quiet by default
+    def log_message(self, fmt, *args):  # the stdlib's default log lines include the full request line; we log our own, safer, line
         pass
+
+
+class _Server(ThreadingHTTPServer):
+    request_queue_size = 128   # the default of 5 reset connections under bursts of ~30 simultaneous clients (found by load testing)
+    daemon_threads = True
 
 
 def make_server(host: str = "127.0.0.1", port: int = 8787) -> ThreadingHTTPServer:
     db.init_db()
-    return ThreadingHTTPServer((host, port), _Handler)
+    return _Server((host, port), _Handler)
 
 
 if __name__ == "__main__":

@@ -173,9 +173,11 @@ def chat() -> None:
     if mode == "employee" and s.employee_passcode and not ss.employee_ok:
         with c2:
             code = st.text_input("Employee passcode", type="password")
-            if code and hmac.compare_digest(code.encode(), s.employee_passcode.encode()):
-                ss.employee_ok = True
-                st.rerun()
+            if code and code != ss.get("_last_passcode_try"):          # count each distinct guess once, not every rerun
+                ss["_last_passcode_try"] = code
+                if ui.attempt_ok("employee") and hmac.compare_digest(code.encode(), s.employee_passcode.encode()):
+                    ss.employee_ok = True
+                    st.rerun()
         st.info("Enter the employee passcode to search internal documents.")
         mode = "customer"
     if mode != ss.mode:

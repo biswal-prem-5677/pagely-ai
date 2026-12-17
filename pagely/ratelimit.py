@@ -10,6 +10,10 @@ class RateLimiter:
         self._buckets: dict[str, tuple[float, float]] = {}
         self._lock = threading.Lock()
 
+    def reset(self) -> None:
+        with self._lock:
+            self._buckets.clear()
+
     def allow(self, key: str, per_minute: int, now: float | None = None) -> tuple[bool, float]:
         """Returns (allowed, seconds_until_next_token). per_minute<=0 disables limiting."""
         if per_minute <= 0:

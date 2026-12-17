@@ -23,6 +23,11 @@ class TestApi(KDTestCase):
         cls.cust_id, cls.cust = apikeys.create_key("website", "customer")
         cls.emp_id, cls.emp = apikeys.create_key("staff bot", "employee")
 
+    def setUp(self):
+        from pagely.ratelimit import limiter
+
+        limiter.reset()                                    # every test starts with full rate-limit buckets
+
     def call(self, method, path, key=None, body=None, headers=None, raw=None, ip="1.2.3.4"):
         from pagely.server import handle
 
@@ -142,21 +147,77 @@ class TestApi(KDTestCase):
         self.assertEqual(self.call("GET", "/r/R-0000000000000000")[0].status, 404)
         self.assertEqual(self.call("GET", "/r/../../etc/passwd")[0].status, 404)
 
-    # ---- rate limit + CORS
-    def test_rate_limit(self):
-        from pagely import apikeys
-
+    # ---- rate limits, daily cap, headers, proxy handling
+    def test_rate_limit_is_per_client_so_one_abuser_cannot_burn_a_shared_key(self):
         os.environ["RATE_LIMIT_PER_MIN"] = "3"
         try:
-            _, secret = apikeys.create_key("limited", "customer")
-            codes = [self.call("GET", "/v1/config", secret)[0].status for _ in range(5)]
+            codes = [self.call("GET", "/v1/config", self.cust, ip="10.0.0.1")[0].status for _ in range(5)]
             self.assertEqual(codes, [200, 200, 200, 429, 429])
-            r, d = self.call("GET", "/v1/config", secret)
+            r, d = self.call("GET", "/v1/config", self.cust, ip="10.0.0.1")
             self.assertEqual(d["error"]["code"], "rate_limited")
             self.assertIn("Retry-After", r.headers)
-            self.assertEqual(self.call("GET", "/v1/config", self.emp)[0].status, 200)   # other keys unaffected
+            self.assertEqual(self.call("GET", "/v1/config", self.cust, ip="10.0.0.2")[0].status, 200)   # same key, other visitor: unaffected
         finally:
             del os.environ["RATE_LIMIT_PER_MIN"]
+
+    def test_key_wide_cap_protects_the_bill_when_many_visitors_share_a_key(self):
+        os.environ.update(RATE_LIMIT_PER_MIN="100", KEY_RATE_LIMIT_PER_MIN="3")
+        try:
+            codes = [self.call("GET", "/v1/config", self.cust, ip=f"10.1.0.{i}")[0].status for i in range(5)]
+            self.assertEqual(codes, [200, 200, 200, 429, 429])
+            self.assertEqual(self.call("GET", "/v1/config", self.emp, ip="10.1.0.9")[0].status, 200)    # another key has its own budget
+        finally:
+            del os.environ["RATE_LIMIT_PER_MIN"], os.environ["KEY_RATE_LIMIT_PER_MIN"]
+
+    def test_guessing_keys_is_throttled_before_it_reaches_the_auth_check(self):
+        os.environ["RATE_LIMIT_PER_MIN"] = "3"
+        try:
+            codes = [self.call("GET", "/v1/config", f"pgl_guess{i}", ip="10.2.0.1")[0].status for i in range(5)]
+            self.assertEqual(codes, [401, 401, 401, 429, 429])
+        finally:
+            del os.environ["RATE_LIMIT_PER_MIN"]
+
+    def test_daily_question_cap(self):
+        from pagely import db
+
+        os.environ["DAILY_QUESTION_CAP"] = str(db.questions_today() + 1)
+        try:
+            ok, _ = self.call("POST", "/v1/ask", self.cust, {"question": "How long does standard delivery take?"})
+            self.assertEqual(ok.status, 200)
+            r, d = self.call("POST", "/v1/ask", self.cust, {"question": "How long does standard delivery take?"})
+            self.assertEqual((r.status, d["error"]["code"]), (429, "daily_limit"))
+            self.assertGreater(int(r.headers["Retry-After"]), 0)
+            self.assertEqual(self.call("GET", "/v1/config", self.cust)[0].status, 200)       # only questions are capped
+        finally:
+            del os.environ["DAILY_QUESTION_CAP"]
+
+    def test_security_headers_and_csp(self):
+        r, d = self.call("POST", "/v1/ask", self.cust, {"question": "How long does standard delivery take?"})
+        for h, v in (("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"), ("Cache-Control", "no-store")):
+            self.assertEqual(r.headers[h], v)
+        rid = d["answer"]["receipt_id"]
+        r, _ = self.call("GET", f"/r/{rid}")
+        self.assertIn("default-src 'none'", r.headers["Content-Security-Policy"])        # a receipt page can run no script at all
+        self.assertEqual(r.headers["X-Frame-Options"], "DENY")
+        r, _ = self.call("GET", "/widget-demo?key=x")
+        self.assertIn("script-src 'self'", r.headers["Content-Security-Policy"])
+        self.assertIn("frame-ancestors 'none'", r.headers["Content-Security-Policy"])
+
+    def test_deep_health_reports_components_without_leaking_data(self):
+        r, d = self.call("GET", "/health?deep=1")
+        self.assertEqual((r.status, d["status"]), (200, "ok"))
+        self.assertEqual(d["checks"], {"database": True, "signing_key": True})
+        self.assertEqual(set(d), {"status", "checks"})                                   # no document counts or names
+
+    def test_proxy_headers_are_trusted_only_as_configured(self):
+        from pagely.server import resolve_client_ip
+
+        h = {"X-Forwarded-For": "9.9.9.9, 1.2.3.4"}
+        self.assertEqual(resolve_client_ip(h, "10.0.0.5", 0), "10.0.0.5")                # default: ignore a header anyone can forge
+        self.assertEqual(resolve_client_ip(h, "10.0.0.5", 1), "1.2.3.4")                 # one proxy: the entry that proxy appended
+        self.assertEqual(resolve_client_ip(h, "10.0.0.5", 2), "9.9.9.9")
+        self.assertEqual(resolve_client_ip({"X-Forwarded-For": "6.6.6.6"}, "10.0.0.5", 2), "10.0.0.5")   # fewer entries than proxies: don't trust
+        self.assertEqual(resolve_client_ip({"X-Forwarded-For": "not-an-ip"}, "10.0.0.5", 1), "10.0.0.5")
 
     def test_cors(self):
         r, _ = self.call("GET", "/health", headers={"Origin": "https://shop.example"})
@@ -195,6 +256,63 @@ class TestApi(KDTestCase):
         finally:
             srv.shutdown()
             srv.server_close()
+
+
+class TestSocketHardening(KDTestCase):
+    docs = ("shipping_policy.pdf",)
+
+    def _server(self):
+        from pagely.server import make_server
+
+        srv = make_server("127.0.0.1", 0)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        return srv
+
+    def _raw(self, port, headers):
+        import http.client
+
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        c.putrequest("POST", "/v1/ask")
+        for k, v in headers.items():
+            c.putheader(k, v)
+        c.endheaders()
+        r = c.getresponse()
+        return r.status, r.read()
+
+    def test_bad_content_length_is_rejected_cleanly(self):
+        srv = self._server()
+        try:
+            port = srv.server_address[1]
+            for value, expected in (("abc", 400), ("-5", 400), (str(10 * 1024 * 1024), 413)):
+                status, body = self._raw(port, {"Content-Length": value, "Authorization": "Bearer pgl_x"})
+                self.assertEqual(status, expected, value)
+                self.assertIn(b"error", body)
+        finally:
+            srv.shutdown(); srv.server_close()
+
+    def test_handler_has_a_read_timeout_and_logs_without_secrets(self):
+        import contextlib
+        import io
+
+        from pagely import apikeys
+        from pagely.server import _Handler
+
+        self.assertEqual(_Handler.timeout, 20)
+        _, key = apikeys.create_key("log-test", "customer")
+        os.environ["LOG_REQUESTS"] = "1"
+        srv = self._server()
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                req = urllib.request.Request(f"http://127.0.0.1:{srv.server_address[1]}/v1/config?secret=zzz", headers={"Authorization": f"Bearer {key}"})
+                urllib.request.urlopen(req, timeout=10).read()
+        finally:
+            del os.environ["LOG_REQUESTS"]
+            srv.shutdown(); srv.server_close()
+        line = json.loads(buf.getvalue().strip().splitlines()[-1])
+        self.assertEqual((line["method"], line["path"], line["status"]), ("GET", "/v1/config", 200))
+        for leaked in (key, "zzz", "Authorization", "Bearer"):
+            self.assertNotIn(leaked, buf.getvalue())
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")

@@ -1,17 +1,37 @@
 # App (Streamlit) on :8501 and the REST API + website widget on :8787, sharing one data volume.
+# Put a TLS-terminating reverse proxy in front (see docs/DEPLOY.md). ADMIN_PASSWORD is mandatory: compose refuses to start without it.
+x-common: &common
+  build: .
+  env_file: .env
+  environment: &env
+    PAGELY_DATA_DIR: /data
+    ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env before starting}
+  volumes: ["pagely-data:/data"]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  restart: unless-stopped
+
 services:
   app:
-    build: .
-    ports: ["8501:8501"]
-    env_file: .env
-    environment: { PAGELY_DATA_DIR: /data }
-    volumes: ["pagely-data:/data"]
+    <<: *common
+    ports: ["127.0.0.1:8501:8501"]      # bind to localhost; expose through the reverse proxy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
   api:
-    build: .
+    <<: *common
     command: ["python", "-m", "pagely.server", "--host", "0.0.0.0", "--port", "8787"]
-    ports: ["8787:8787"]
-    env_file: .env
-    environment: { PAGELY_DATA_DIR: /data }
-    volumes: ["pagely-data:/data"]
+    ports: ["127.0.0.1:8787:8787"]
+    environment:
+      <<: *env
+      TRUST_PROXY_HOPS: "1"              # the reverse proxy in front adds X-Forwarded-For
+      LOG_REQUESTS: "1"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/health?deep=1', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
 volumes:
   pagely-data: {}

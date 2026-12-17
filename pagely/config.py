@@ -58,6 +58,7 @@ class Settings:
     verify_with_llm: bool
     strict_verification: bool
     review_days: int
+    daily_question_cap: int  # 0 = unlimited; protects the LLM bill
     # storage
     data_dir: Path
     # llm
@@ -76,7 +77,10 @@ class Settings:
     admin_password: str
     employee_passcode: str
     allowed_origins: str
-    rate_limit_per_min: int
+    rate_limit_per_min: int         # per client IP
+    key_rate_limit_per_min: int     # per API key (all visitors together)
+    trust_proxy_hops: int           # reverse proxies in front of the API (0 = ignore X-Forwarded-For)
+    log_requests: bool
     # tuning
     top_k: int
     chunk_chars: int
@@ -97,7 +101,7 @@ OVERRIDABLE: dict[str, type] = {
     "business_name": str, "assistant_name": str, "support_email": str, "support_hours": str,
     "welcome_message": str, "brand_color": str, "industry": str, "guardrail": str, "default_mode": str,
     "redact_logs": bool, "redact_llm": bool, "retention_days": int, "verify_with_llm": bool, "strict_verification": bool,
-    "review_days": int,
+    "review_days": int, "daily_question_cap": int,
 }
 
 _cache: dict = {"t": 0.0, "path": None, "vals": {}}
@@ -156,6 +160,7 @@ def settings() -> Settings:
         verify_with_llm=_bool("VERIFY_WITH_LLM", False),
         strict_verification=_bool("STRICT_VERIFICATION", False),
         review_days=_int("REVIEW_DAYS", 365),
+        daily_question_cap=max(0, _int("DAILY_QUESTION_CAP", 0)),
         data_dir=data_dir,
         llm_provider=os.getenv("LLM_PROVIDER", "auto").lower(),
         gemini_api_key=os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY", ""),
@@ -171,6 +176,9 @@ def settings() -> Settings:
         employee_passcode=os.getenv("EMPLOYEE_PASSCODE", ""),
         allowed_origins=os.getenv("ALLOWED_ORIGINS", "*"),
         rate_limit_per_min=_int("RATE_LIMIT_PER_MIN", 30),
+        key_rate_limit_per_min=_int("KEY_RATE_LIMIT_PER_MIN", 300),
+        trust_proxy_hops=max(0, _int("TRUST_PROXY_HOPS", 0)),
+        log_requests=_bool("LOG_REQUESTS", False),
         top_k=_int("TOP_K", 8),
         chunk_chars=_int("CHUNK_CHARS", 900),
         chunk_overlap=_int("CHUNK_OVERLAP", 150),

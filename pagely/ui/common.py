@@ -119,13 +119,24 @@ def is_admin() -> bool:
     return (not settings().admin_password) or bool(st.session_state.get("admin_ok"))
 
 
+def attempt_ok(kind: str) -> bool:
+    """Throttle password guessing: 5 tries/min per session and 30/min across all sessions."""
+    sid = st.session_state.get("session_id")
+    mine, _ = limiter.allow(f"{kind}:{sid}", 5)
+    anyone, _ = limiter.allow(f"{kind}:all", 30)
+    if not (mine and anyone):
+        st.error("Too many attempts. Please wait a minute and try again.")
+        return False
+    return True
+
+
 def login_form() -> None:
     s = settings()
     st.title("🔒 Admin sign-in")
     st.caption("Management pages are protected. Visitors can still use Ask, Verify and Plans.")
     with st.form("admin_login"):
         pwd = st.text_input("Admin password", type="password")
-        if st.form_submit_button("Unlock", type="primary"):
+        if st.form_submit_button("Unlock", type="primary") and attempt_ok("admin"):
             if hmac.compare_digest(pwd.encode(), s.admin_password.encode()):
                 st.session_state.admin_ok = True
                 st.rerun()
@@ -134,10 +145,15 @@ def login_form() -> None:
 
 
 def rate_ok() -> bool:
-    ok, wait = limiter.allow(f"ui:{st.session_state.get('session_id')}", settings().rate_limit_per_min)
+    s = settings()
+    ok, wait = limiter.allow(f"ui:{st.session_state.get('session_id')}", s.rate_limit_per_min)
     if not ok:
         st.warning(f"You're asking quickly – please wait about {int(wait) + 1} seconds.")
-    return ok
+        return False
+    if s.daily_question_cap and db.questions_today() >= s.daily_question_cap:
+        st.warning("The daily question limit has been reached. Please try again tomorrow or contact support.")
+        return False
+    return True
 
 
 def go(name: str) -> None:

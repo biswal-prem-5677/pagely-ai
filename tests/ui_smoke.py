@@ -412,6 +412,29 @@ nav = [c for c in CALLS if c[0] == "navigation"][-1][1]
 check(list(nav) == ["Use", "Admin"], f"locked navigation should hide admin pages: {list(nav)}")
 del os.environ["ADMIN_PASSWORD"]
 
+# ============================================================ throttles: password guessing and the daily question cap
+from pagely.ratelimit import limiter  # noqa: E402
+
+os.environ["ADMIN_PASSWORD"] = "s3cret"
+ss.admin_ok = False
+limiter.reset()
+for i in range(5):
+    reset_io(); FORCE_SUBMITS.add("Unlock"); TEXT["Admin password"] = f"wrong{i}"; RENDERED.clear(); run(manage.knowledge)
+    check(any("Incorrect password" in r for r in RENDERED), f"throttle: attempt {i + 1} should be evaluated normally")
+reset_io(); FORCE_SUBMITS.add("Unlock"); TEXT["Admin password"] = "s3cret"; RENDERED.clear()
+r = run(manage.knowledge)
+check(ss.admin_ok is False and any("Too many attempts" in x for x in RENDERED), "throttle: the 6th attempt (even with the right password) must be refused")
+limiter.reset()
+del os.environ["ADMIN_PASSWORD"]
+
+reset_io(); ss.pending_question = None
+config.save_settings({"daily_question_cap": db.questions_today()})   # cap already reached (admin-saved settings outrank environment variables)
+CHAT.append("How long does standard delivery take?")
+n0, RENDERED_BEFORE = len(ss.messages), len(RENDERED)
+RENDERED.clear(); run(use.chat)
+check(len(ss.messages) == n0 and any("daily question limit" in x for x in RENDERED), "cap: a question over the daily cap must be refused with a clear message")
+config.save_settings({"daily_question_cap": 0})
+
 # ============================================================ wipe (last: destructive)
 reset_io(); TEXT["Type DELETE to wipe documents, logs, tickets and receipts"] = "DELETE"; FORCE_LABELS.add("Wipe workspace")
 run(grow.settings_page)

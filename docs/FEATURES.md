@@ -4,7 +4,7 @@ _Generated from `pagely/features.py` by `scripts/gen_features_doc.py` – do not
 
 **Everything marked Live is free today.** Tiers describe how features are *planned* to be packaged later; prices are not decided and nothing is locked (`ENFORCE_TIERS = False`). Every live feature lists the automated tests that prove it (`tests/test_features.py` fails if a listed test does not exist). Planned features make no claims and are not available.
 
-**25 live · 10 planned**
+**28 live · 13 planned**
 
 ## Core
 
@@ -19,6 +19,9 @@ _Open-source essentials: grounded answers, citations, honest refusal._
 | **Human escalation tickets** | One click turns an unanswered or sensitive question into a ticket with summary and transcript. | Live · free now | Ask · Escalations | `test_core.TestAnalyticsTicketsSuggestions.test_logging_analytics_and_tickets` |
 | **Question analytics** | Top questions, unanswered questions, document usage, latency, feedback. | Live · free now | Insights | `test_core.TestAnalyticsTicketsSuggestions.test_logging_analytics_and_tickets` |
 | **Industry solution packs** | E-commerce, HR, university, hotel, SaaS docs and clinic admin: documents, branding, safety rules and evaluation questions in one click. | Live · free now | Home · Knowledge | `test_templates.TestTemplates.test_every_pack_loads_and_applies_its_settings` |
+| **Safe model output** | Anything the model writes is stripped of images, HTML and links that are not in your documents, so a poisoned document cannot make answers leak data through a rendered image or link. | Live · free now | Ask · API | `test_safety.TestSanitize.test_images_are_removed_everywhere`<br>`test_safety.TestPipelineNeutralisesModelOutput.test_poisoned_answer_cannot_render_images_links_or_html` |
+| **Cost and abuse controls** | Per-visitor and per-key rate limits, an optional daily question cap that protects the AI bill, and throttled admin and passcode sign-in. | Live · free now | Settings · API | `test_server.TestApi.test_key_wide_cap_protects_the_bill_when_many_visitors_share_a_key`<br>`test_server.TestApi.test_daily_question_cap`<br>`test_server.TestApi.test_guessing_keys_is_throttled_before_it_reaches_the_auth_check`<br>`test_ui_smoke.TestUiSmoke.test_every_page_and_flow_runs_against_stubbed_streamlit` |
+| **Verified backup and restore** | Consistent snapshots (even mid-write), hash-checked archives that reject hostile contents, restore that never overwrites silently and re-verifies the receipt chain. | Live · free now | scripts/backup.py | `test_backup.TestBackupRestore.test_create_and_verify`<br>`test_backup.TestBackupRestore.test_corruption_and_hostile_archives_are_rejected`<br>`test_backup.TestBackupRestore.test_restore_into_a_fresh_directory_keeps_everything_working`<br>`test_backup.TestBackupRestore.test_snapshot_is_consistent_while_writing` |
 
 ## Pro
 
@@ -28,7 +31,7 @@ _Trust, compliance and growth tools for a business running this in production._
 |---|---|---|---|---|
 | **Claim-level evidence checks** | Each statement is checked against its cited passage; numbers must come from the sources. Shown as explicit pass/warn/fail checks, never a hidden score. | Live · free now | Ask | `test_trust.TestTrustChecks.test_fully_supported_answer_is_verified`<br>`test_trust.TestTrustChecks.test_unsupported_extra_claim_downgrades_level` |
 | **Strict verification mode** | Optionally withhold any answer that fails an evidence check or an independent second-pass verifier. | Live · free now | Settings | `test_trust.TestTrustChecks.test_independent_verifier_can_fail_and_strict_mode_withholds` |
-| **Signed, tamper-evident answer receipts** | Every answer gets a hash-chained, signed receipt with the document hashes and quotes it relied on. | Live · free now | Ask · Verify | `test_trust.TestReceipts.test_issue_export_verify`<br>`test_trust.TestReceipts.test_tampering_is_detected`<br>`test_trust.TestReceipts.test_chain_detects_modification_and_deletion` |
+| **Signed, tamper-evident answer receipts** | Every answer gets a hash-chained, signed receipt with the document hashes and quotes it relied on. | Live · free now | Ask · Verify | `test_trust.TestReceipts.test_issue_export_verify`<br>`test_trust.TestReceipts.test_tampering_is_detected`<br>`test_trust.TestReceipts.test_chain_detects_modification_and_deletion`<br>`test_concurrency.TestFirstUseRace.test_simultaneous_first_use_yields_one_signing_key`<br>`test_concurrency.TestFirstUseRace.test_receipts_issued_concurrently_all_verify_and_chain_cleanly` |
 | **Offline receipt verification** | Anyone can verify a receipt with the public key and a 100-line script – no need to trust the server. | Live · free now | scripts/verify_receipt.py | `test_tools.TestReceiptVerifierScript.test_offline_verification_and_tamper_detection` |
 | **Time-travel answers (as of a date)** | Answers using the document versions in force on a date, e.g. the date of purchase, booking or joining. | Live · free now | Ask | `test_trust.TestAsOfDate.test_only_versions_in_force_are_used`<br>`test_trust.TestAsOfDate.test_date_in_question_is_detected` |
 | **Version conflict detection** | When old and new versions disagree, both are shown and the newer one identified – never silently picked. | Live · free now | Ask | `test_core.TestRetrievalAndAccess.test_siblings_surface_together`<br>`test_core.TestAssistantWithFakeLLM.test_conflict_requires_two_documents` |
@@ -40,10 +43,11 @@ _Trust, compliance and growth tools for a business running this in production._
 | **Domain guardrails** | Built-in safety rule for clinics: administrative help only, medical advice is refused deterministically. | Live · free now | Settings | `test_trust.TestGuardrail.test_medical_guardrail` |
 | **Document safety scan** | Flags prompt-injection text and sensitive identifiers inside uploaded documents. | Live · free now | Knowledge · Health | `test_privacy.TestIngestFlags.test_injection_and_sensitive_ids_are_flagged` |
 | **Website chat widget** | One script tag adds a chat bubble with citations, trust badge, receipt link, feedback and human handoff. | Live · free now | Embed & API | `test_server.TestWidgetScript.test_widget_runs_and_renders_hostile_text_as_text` |
-| **REST API with keys and scopes** | Hashed API keys, customer/employee scopes, rate limiting and CORS allow-list. | Live · free now | Embed & API | `test_server.TestApi.test_scopes_protect_internal_documents`<br>`test_server.TestApi.test_rate_limit`<br>`test_server.TestApi.test_cors` |
+| **REST API with keys and scopes** | Hashed API keys, customer/employee scopes, per-client and per-key rate limits, CORS allow-list, security headers and a strict CSP on receipt pages, trusted-proxy handling, request timeouts. | Live · free now | Embed & API | `test_server.TestApi.test_scopes_protect_internal_documents`<br>`test_server.TestApi.test_rate_limit_is_per_client_so_one_abuser_cannot_burn_a_shared_key`<br>`test_server.TestApi.test_cors`<br>`test_server.TestApi.test_security_headers_and_csp`<br>`test_server.TestApi.test_proxy_headers_are_trusted_only_as_configured`<br>`test_server.TestSocketHardening.test_bad_content_length_is_rejected_cleanly` |
 | **Data export and retention** | Download everything in open formats; auto-purge old logs without breaking the receipt chain; wipe on demand. | Live · free now | Settings | `test_ops.TestDataPortability.test_export_has_no_secrets`<br>`test_ops.TestDataPortability.test_retention_keeps_chain_verifiable_and_wipe_clears` |
 | **Retrieval calibration** | Measures the relevance threshold from your own questions instead of guessing it. | Live · free now | scripts/calibrate.py | `test_tools.TestCalibrationLogic.test_recommend_picks_highest_threshold_keeping_recall`<br>`test_tools.TestCalibrationLogic.test_keyword_coverage_cannot_inflate_the_recommendation` |
 | **Evaluation harness with industry banks** | Re-measure recall, abstention, conflict detection, citation correctness and receipt integrity on your documents. | Live · free now | scripts/run_eval.py | `test_templates.TestTemplates.test_banks_validate_against_documents` |
+| **Learned factual-consistency check** | An optional trained entailment / hallucination-detection model on top of the current term-overlap checks. | Planned · not available | – | – |
 
 ## Business
 
@@ -58,6 +62,8 @@ _Team and channel features._
 | **Helpdesk integrations** | Create tickets in Zendesk, Freshdesk or Jira Service Management. | Planned · not available | – | – |
 | **Scheduled health and insight reports** | Weekly email of gaps, stale documents and unanswered questions. | Planned · not available | – | – |
 | **White-label and custom domain** | Remove Pagely branding; serve the widget and receipts from your domain. | Planned · not available | – | – |
+| **OCR for scanned documents** | Read scanned PDFs and images, including tables. | Planned · not available | – | – |
+| **Incremental indexing for very large knowledge bases** | Update the search index without a full rebuild, and move to a vector database beyond ~100k passages. | Planned · not available | – | – |
 
 ## Enterprise
 

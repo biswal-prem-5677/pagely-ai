@@ -16,6 +16,7 @@ import html
 import json
 import os
 import secrets
+import threading
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -75,25 +76,53 @@ class Signer:
         return sha256_hex(pub if pub else "hmac:" + sha256_hex(self._key))[:16]
 
 
+_signer_lock = threading.Lock()
+
+
+def _stored_key() -> tuple[str | None, str | None]:
+    with db.connect() as c:
+        rows = {r["key"]: r["value"] for r in c.execute("SELECT key, value FROM meta WHERE key IN ('receipt.alg','receipt.key')")}
+    return rows.get("receipt.alg"), rows.get("receipt.key")
+
+
+def _signer_from(alg: str, key_b64: str) -> Signer:
+    if alg == "ed25519":
+        try:
+            import cryptography  # noqa: F401
+        except ImportError:
+            # never "repair" this by generating a new key: that would orphan every receipt already issued
+            raise RuntimeError("Receipts in this workspace are signed with Ed25519, but the 'cryptography' package is not installed.") from None
+    return Signer(alg, base64.b64decode(key_b64))
+
+
 def get_signer() -> Signer:
+    """The workspace's signing key, created exactly once.
+
+    Creation is atomic: a lock inside the process, and SQLite's BEGIN IMMEDIATE across processes (the app and the API server
+    share one database). Found by load testing: unguarded, simultaneous first requests each generated their own key and the
+    last writer won, leaving earlier receipts permanently unverifiable."""
     env = os.getenv("RECEIPT_SECRET")
     if env:
         return Signer("hmac-sha256", env.encode())
-    alg, key = db.get_meta("receipt.alg"), db.get_meta("receipt.key")
+    alg, key = _stored_key()                                    # fast path: no write lock on normal traffic
     if alg and key:
-        try:
-            return Signer(alg, base64.b64decode(key))
-        except Exception:
-            pass  # e.g. ed25519 key stored but `cryptography` since uninstalled -> regenerate below
-    try:
-        import cryptography  # noqa: F401
+        return _signer_from(alg, key)
+    with _signer_lock:
+        with db.connect() as c:
+            c.execute("BEGIN IMMEDIATE")
+            rows = {r["key"]: r["value"] for r in c.execute("SELECT key, value FROM meta WHERE key IN ('receipt.alg','receipt.key')")}
+            alg, key = rows.get("receipt.alg"), rows.get("receipt.key")
+            if not (alg and key):
+                try:
+                    import cryptography  # noqa: F401
 
-        alg, raw = "ed25519", secrets.token_bytes(32)
-    except ImportError:
-        alg, raw = "hmac-sha256", secrets.token_bytes(32)
-    db.set_meta("receipt.alg", alg)
-    db.set_meta("receipt.key", base64.b64encode(raw).decode())
-    return Signer(alg, raw)
+                    alg = "ed25519"
+                except ImportError:
+                    alg = "hmac-sha256"
+                key = base64.b64encode(secrets.token_bytes(32)).decode()
+                c.execute("INSERT INTO meta(key,value) VALUES('receipt.alg',?) ON CONFLICT(key) DO NOTHING", (alg,))
+                c.execute("INSERT INTO meta(key,value) VALUES('receipt.key',?) ON CONFLICT(key) DO NOTHING", (key,))
+    return _signer_from(*_stored_key())
 
 
 # --------------------------------------------------------------------------- issuing

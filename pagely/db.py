@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import sqlite3
 import time
 import uuid
@@ -135,14 +136,28 @@ _MIGRATIONS = {
 
 def init_db() -> None:
     """Create tables and add any columns introduced after a database was first created."""
-    settings().uploads_dir.mkdir(parents=True, exist_ok=True)
+    st = settings()
+    st.uploads_dir.mkdir(parents=True, exist_ok=True)
     with connect() as c:
         c.executescript(SCHEMA)
+    for path, mode in ((st.db_path, 0o600), (st.uploads_dir, 0o700), (st.data_dir, 0o700)):  # the DB holds the receipt signing key
+        try:
+            os.chmod(path, mode)
+        except OSError:  # Windows / unusual filesystems: best effort
+            pass
+    with connect() as c:
         for table, cols in _MIGRATIONS.items():
             have = {r["name"] for r in c.execute(f"PRAGMA table_info({table})").fetchall()}
             for name, decl in cols:
                 if name not in have:
                     c.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
+
+
+def questions_today() -> int:
+    """Questions asked since 00:00 UTC (for the daily cap that protects the LLM bill)."""
+    start = time.time() - (time.time() % 86400)
+    with connect() as c:
+        return c.execute("SELECT COUNT(*) FROM queries WHERE ts >= ? AND status != 'smalltalk'", (start,)).fetchone()[0]
 
 
 def new_id(prefix: str = "") -> str:

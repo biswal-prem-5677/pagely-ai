@@ -136,9 +136,10 @@ def settings_page() -> None:
             rl = st.toggle("Mask personal data in logs and receipts", value=s.redact_logs)
             rm = st.toggle("Mask personal data before it reaches the AI model", value=s.redact_llm)
             ret = st.number_input("Delete query logs and receipts older than (days, 0 = keep)", min_value=0, value=int(s.retention_days), step=30)
+            cap = st.number_input("Daily question limit across all visitors (0 = unlimited) – protects your AI bill", min_value=0, value=int(s.daily_question_cap), step=50)
             st.caption("Masks emails, phone numbers, card numbers and ID numbers. Receipt retention keeps the receipt chain verifiable.")
             if st.form_submit_button("Save", type="primary"):
-                config.save_settings({"guardrail": "medical" if g.startswith("medical") else "", "redact_logs": rl, "redact_llm": rm, "retention_days": int(ret)})
+                config.save_settings({"guardrail": "medical" if g.startswith("medical") else "", "redact_logs": rl, "redact_llm": rm, "retention_days": int(ret), "daily_question_cap": int(cap)})
                 st.success("Saved.")
                 st.rerun()
 
