@@ -37,6 +37,9 @@ def export_zip() -> bytes:
         with db.connect() as c:
             z.writestr("queries.csv", _rows_to_csv([dict(r) for r in c.execute("SELECT * FROM queries ORDER BY ts")]))
             z.writestr("tickets.csv", _rows_to_csv([dict(r) for r in c.execute("SELECT * FROM tickets ORDER BY created_at")]))
+            z.writestr("users.csv", _rows_to_csv([{"username": r["username"], "role": r["role"], "mfa_enabled": bool(r["totp_confirmed"]), "disabled": bool(r["disabled"]),
+                                                    "created_at": r["created_at"], "last_login": r["last_login"]} for r in c.execute("SELECT * FROM users ORDER BY username")]))
+            z.writestr("audit_log.csv", _rows_to_csv([dict(r) for r in c.execute("SELECT * FROM audit_log ORDER BY id")]))
             z.writestr("receipts.jsonl", "\n".join(json.dumps(receipts.export(r["id"]), ensure_ascii=False) for r in c.execute("SELECT id FROM receipts ORDER BY rowid").fetchall()))
         z.writestr("settings.json", json.dumps({k: getattr(s, k) for k in OVERRIDABLE}, indent=1))
         z.writestr("README.txt", "Pagely AI export. documents/ holds the original files; receipts.jsonl holds signed answer receipts "

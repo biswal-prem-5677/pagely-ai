@@ -90,6 +90,29 @@ CREATE TABLE IF NOT EXISTS api_keys (
     last_used REAL,
     revoked INTEGER DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    username TEXT UNIQUE NOT NULL,
+    role TEXT NOT NULL,                  -- admin | editor | support | viewer
+    pw_hash TEXT NOT NULL,               -- pbkdf2_sha256$iterations$salt$hash
+    totp_secret TEXT,                    -- base32, encrypted at rest when PAGELY_MASTER_KEY is set
+    totp_confirmed INTEGER DEFAULT 0,
+    last_totp_step INTEGER DEFAULT 0,    -- replay protection
+    failed_attempts INTEGER DEFAULT 0,
+    locked_until REAL DEFAULT 0,
+    disabled INTEGER DEFAULT 0,
+    created_at REAL,
+    last_login REAL
+);
+CREATE TABLE IF NOT EXISTS audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts REAL,
+    actor TEXT,
+    role TEXT,
+    action TEXT,
+    detail TEXT,
+    ip TEXT
+);
 CREATE TABLE IF NOT EXISTS tickets (
     id TEXT PRIMARY KEY,
     created_at REAL,

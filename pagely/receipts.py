@@ -21,7 +21,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
-from . import db
+from . import db, vault
 from .text_utils import norm_ws
 
 RECEIPT_VERSION = 1
@@ -92,7 +92,18 @@ def _signer_from(alg: str, key_b64: str) -> Signer:
         except ImportError:
             # never "repair" this by generating a new key: that would orphan every receipt already issued
             raise RuntimeError("Receipts in this workspace are signed with Ed25519, but the 'cryptography' package is not installed.") from None
-    return Signer(alg, base64.b64decode(key_b64))
+    return Signer(alg, base64.b64decode(vault.decrypt(key_b64)))
+
+
+def _encrypt_stored_key_if_needed() -> None:
+    """A master key was introduced after the signing key was created: encrypt it in place (atomically)."""
+    if not vault.enabled():
+        return
+    with db.connect() as c:
+        c.execute("BEGIN IMMEDIATE")
+        row = c.execute("SELECT value FROM meta WHERE key='receipt.key'").fetchone()
+        if row and not vault.is_encrypted(row["value"]):
+            c.execute("UPDATE meta SET value=? WHERE key='receipt.key'", (vault.encrypt(row["value"]),))
 
 
 def get_signer() -> Signer:
@@ -106,6 +117,8 @@ def get_signer() -> Signer:
         return Signer("hmac-sha256", env.encode())
     alg, key = _stored_key()                                    # fast path: no write lock on normal traffic
     if alg and key:
+        if vault.enabled() and not vault.is_encrypted(key):
+            _encrypt_stored_key_if_needed()
         return _signer_from(alg, key)
     with _signer_lock:
         with db.connect() as c:
@@ -119,7 +132,7 @@ def get_signer() -> Signer:
                     alg = "ed25519"
                 except ImportError:
                     alg = "hmac-sha256"
-                key = base64.b64encode(secrets.token_bytes(32)).decode()
+                key = vault.encrypt(base64.b64encode(secrets.token_bytes(32)).decode())      # encrypted at rest when a master key is set
                 c.execute("INSERT INTO meta(key,value) VALUES('receipt.alg',?) ON CONFLICT(key) DO NOTHING", (alg,))
                 c.execute("INSERT INTO meta(key,value) VALUES('receipt.key',?) ON CONFLICT(key) DO NOTHING", (key,))
     return _signer_from(*_stored_key())

@@ -132,6 +132,7 @@ python scripts/run_eval.py --pack all --check-bank   # verify the question banks
 python scripts/calibrate.py --pack all           # measure the relevance threshold for YOUR embedding model → MIN_DENSE
 python scripts/bench_retrieval.py                # index build time and query latency on YOUR hardware
 python scripts/verify_receipt.py receipt.json --public-key <key>   # verify a receipt without trusting the app
+python scripts/compare_systems.py compare --pack ecommerce pagely.csv other.csv   # head-to-head vs any system, with significance tests (docs/BENCHMARK.md)
 ```
 Six banks (e-commerce 46 questions, HR 10, university 10, hotel 10, SaaS 9, clinic 9): recall/precision, answer correctness, false-refusal and abstention rates, conflict detection (and spurious conflicts), as-of-date detection, citation correctness, evidence-level share, receipt re-verification, LLM-judged faithfulness, latency. Report only what a run printed. Everything the UI showcases (starter questions, “try it” examples) is also in a bank – a test enforces it.
 

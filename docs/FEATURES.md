@@ -4,7 +4,7 @@ _Generated from `pagely/features.py` by `scripts/gen_features_doc.py` – do not
 
 **Everything marked Live is free today.** Tiers describe how features are *planned* to be packaged later; prices are not decided and nothing is locked (`ENFORCE_TIERS = False`). Every live feature lists the automated tests that prove it (`tests/test_features.py` fails if a listed test does not exist). Planned features make no claims and are not available.
 
-**28 live · 13 planned**
+**29 live · 13 planned**
 
 ## Core
 
@@ -47,6 +47,7 @@ _Trust, compliance and growth tools for a business running this in production._
 | **Data export and retention** | Download everything in open formats; auto-purge old logs without breaking the receipt chain; wipe on demand. | Live · free now | Settings | `test_ops.TestDataPortability.test_export_has_no_secrets`<br>`test_ops.TestDataPortability.test_retention_keeps_chain_verifiable_and_wipe_clears` |
 | **Retrieval calibration** | Measures the relevance threshold from your own questions instead of guessing it. | Live · free now | scripts/calibrate.py | `test_tools.TestCalibrationLogic.test_recommend_picks_highest_threshold_keeping_recall`<br>`test_tools.TestCalibrationLogic.test_keyword_coverage_cannot_inflate_the_recommendation` |
 | **Evaluation harness with industry banks** | Re-measure recall, abstention, conflict detection, citation correctness and receipt integrity on your documents. | Live · free now | scripts/run_eval.py | `test_templates.TestTemplates.test_banks_validate_against_documents` |
+| **Head-to-head benchmark** | Score any system's answers to the same questions with the same deterministic rules, with confidence intervals and a paired significance test – so “better than X” can be shown, or disproved. | Live · free now | scripts/compare_systems.py | `test_benchmark.TestScoring.test_each_outcome_type`<br>`test_benchmark.TestExportAndCompare.test_paired_comparison_is_honest_about_small_differences`<br>`test_benchmark.TestExportAndCompare.test_cli_end_to_end_with_pagely_offline_against_itself` |
 | **Learned factual-consistency check** | An optional trained entailment / hallucination-detection model on top of the current term-overlap checks. | Planned · not available | – | – |
 
 ## Business

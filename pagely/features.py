@@ -100,6 +100,9 @@ FEATURES: tuple[Feature, ...] = (
        ("tests.test_tools.TestCalibrationLogic.test_recommend_picks_highest_threshold_keeping_recall", "tests.test_tools.TestCalibrationLogic.test_keyword_coverage_cannot_inflate_the_recommendation"), "scripts/calibrate.py"),
     _f("evaluation", "Evaluation harness with industry banks", "Re-measure recall, abstention, conflict detection, citation correctness and receipt integrity on your documents.", "pro", "live",
        ("tests.test_templates.TestTemplates.test_banks_validate_against_documents",), "scripts/run_eval.py"),
+    _f("benchmark", "Head-to-head benchmark", "Score any system's answers to the same questions with the same deterministic rules, with confidence intervals and a paired significance test – so “better than X” can be shown, or disproved.", "pro", "live",
+       ("tests.test_benchmark.TestScoring.test_each_outcome_type", "tests.test_benchmark.TestExportAndCompare.test_paired_comparison_is_honest_about_small_differences",
+        "tests.test_benchmark.TestExportAndCompare.test_cli_end_to_end_with_pagely_offline_against_itself"), "scripts/compare_systems.py"),
     # ------------------------------------------------------------------ planned (NOT available yet)
     _f("workspaces", "Multiple workspaces", "Separate knowledge bases, branding and keys per brand, client or department.", "business", "planned"),
     _f("roles", "Roles and approvals", "Editor / reviewer / admin roles; approval flow before a document or owner answer goes live.", "business", "planned"),
