@@ -199,7 +199,7 @@ def chat() -> None:
         b1, b2 = st.columns(2)
         if b1.button("🏠 Choose an industry pack", type="primary"):
             ui.go("home")
-        if ui.is_admin() and b2.button("📚 Add my documents"):
+        if ui.can("documents") and b2.button("📚 Add my documents"):
             ui.go("knowledge")
         return
 
@@ -321,14 +321,14 @@ def home() -> None:
         ui.go("how")
     st.markdown(chip("Free during launch", "ok") + chip("English · हिन्दी · Hinglish") + chip("Works without an API key (limited mode)"), unsafe_allow_html=True)
 
-    if ui.is_admin():
+    if ui.is_staff():
         _checklist()
 
     st.subheader("What is slowing your team down?")
     st.caption("Pick the problem that sounds like yours. Each pack comes with realistic documents, safety rules and an evaluation set, so you can see – and measure – the result in a minute.")
     has_docs = bool([d for d in db.list_documents() if d["processing_status"] == "ready"])
     replace = False
-    if has_docs and ui.is_admin():
+    if has_docs and ui.can("data"):
         replace = st.checkbox("Replace my current knowledge base when I load a pack (deletes documents, logs and tickets)", value=False, key="replace_kb")
     cols = st.columns(2)
     for i, t in enumerate(templates.TEMPLATES.values()):
@@ -344,9 +344,10 @@ def home() -> None:
                 if s.industry == t.id and has_docs:
                     if st.button("Open this assistant →", key=f"open_{t.id}", type="primary"):
                         ui.go("ask")
-                elif ui.is_admin():
+                elif ui.can("documents"):
                     if st.button("Load this pack and try it →", key=f"pack_{t.id}", type="primary"):
                         with st.status(f"Loading {t.title}…", expanded=True) as status:
+                            ui.audit("pack.load", f"{t.id}{' (replace)' if replace else ''}")
                             templates.load_template(t.id, wipe=replace, progress=st.write)
                             status.update(label="Ready", state="complete")
                         st.session_state.messages = []
@@ -359,7 +360,7 @@ def home() -> None:
     with st.container(border=True):
         st.markdown("### 📚 I have my own documents")
         st.markdown("Upload your policies, FAQs and manuals (PDF, DOCX, TXT, CSV). Add `Policy ID`, `Version`, `Effective date` and `Review by` lines to a document's header and answers can say which version applies – and warn when it expires.")
-        if ui.is_admin():
+        if ui.can("documents"):
             if st.button("Add my documents →", key="own_docs"):
                 ui.go("knowledge")
         else:

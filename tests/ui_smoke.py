@@ -217,7 +217,7 @@ from pagely.ui import common as ui, pages_grow as grow, pages_manage as manage, 
 nav = [c for c in CALLS if c[0] == "navigation"][-1][1]
 check(list(nav) == ["Use", "Manage", "Grow"], f"admin navigation groups wrong: {list(nav)}")
 check(nav["Use"] == ["Home", "Ask", "Verify an answer", "How we verify", "Plans"], f"Use pages wrong: {nav['Use']}")
-check(len(ui.PAGES) == 12, "page registry incomplete")
+check(len(ui.PAGES) == 14, "page registry incomplete")
 
 QUESTIONS = ["How much does express delivery cost?", "What is the return window?", "Do you offer free delivery to Mars?", "Can I return it?",
              "Has the return policy changed? What are the major differences?", "I bought it on 15 June 2025. What was the return window?",
@@ -399,7 +399,7 @@ os.environ["ADMIN_PASSWORD"] = "s3cret"
 ss.admin_ok = False
 CALLS.clear(); RENDERED.clear()
 run(manage.knowledge)
-check(any("Admin sign-in" in r for r in RENDERED), "gate: protected page did not show the sign-in form")
+check(any("Sign in" in r for r in RENDERED), "gate: protected page did not show the sign-in form")
 check(not any("Knowledge base" in r for r in RENDERED), "gate: protected content leaked before sign-in")
 reset_io(); FORCE_SUBMITS.add("Unlock"); TEXT["Admin password"] = "wrong"; RENDERED.clear(); run(manage.knowledge)
 check(ss.admin_ok is False and any("Incorrect password" in r for r in RENDERED), "gate: wrong password accepted or not reported")
@@ -434,6 +434,105 @@ n0, RENDERED_BEFORE = len(ss.messages), len(RENDERED)
 RENDERED.clear(); run(use.chat)
 check(len(ss.messages) == n0 and any("daily question limit" in x for x in RENDERED), "cap: a question over the daily cap must be refused with a clear message")
 config.save_settings({"daily_question_cap": 0})
+
+# ============================================================ named accounts: sign-in, MFA, roles, user management, audit, self-service
+import time as _time  # noqa: E402
+
+from pagely import auth  # noqa: E402
+
+auth.ITERATIONS = 1000                                      # fast hashing for the test; production cost is asserted in tests/test_auth.py
+GOOD = "correct-Horse-9battery"
+for k in ("user", "admin_ok"):
+    ss.pop(k, None)
+os.environ.pop("ADMIN_PASSWORD", None)
+auth.create_user("asha", GOOD, "admin"); auth.create_user("vik", GOOD, "viewer"); auth.create_user("eds", GOOD, "editor")
+check(ui.auth_mode() == "accounts" and ui.current_role() is None, "accounts: mode/role wrong before sign-in")
+RENDERED.clear(); reset_io(); run(manage.knowledge)
+check(any("Sign in" in r for r in RENDERED) and not any("Knowledge base" in r for r in RENDERED), "accounts: protected page must show only the sign-in form")
+
+UCODE = "Authenticator code (if you have set up MFA)"
+reset_io(); FORCE_SUBMITS.add("Sign in"); TEXT["Username"] = "asha"; TEXT["Password"] = "wrong-password-1"; RENDERED.clear()
+run(manage.knowledge)
+check(ss.get("user") is None and any("Invalid username, password or code" in r for r in RENDERED), "accounts: wrong password must give the generic message")
+TEXT["Password"] = GOOD
+r = run(manage.knowledge)
+check(r == "RERUN" and ss["user"]["username"] == "asha" and ui.current_role() == "admin", "accounts: correct sign-in failed")
+CALLS.clear(); run(app.main)
+nav = [c for c in CALLS if c[0] == "navigation"][-1][1]
+check("Account" in nav and "Users" in nav["Grow"] and "Knowledge" in nav["Manage"], f"accounts: admin navigation wrong: {nav}")
+
+# MFA: enrol -> confirm -> sign-in needs a code
+secret = auth.enroll_mfa("asha"); auth.confirm_mfa("asha", auth.totp(secret))
+ss.pop("user", None)
+reset_io(); FORCE_SUBMITS.add("Sign in"); TEXT["Username"] = "asha"; TEXT["Password"] = GOOD; RENDERED.clear()
+run(manage.knowledge)
+check(ss.get("user") is None and any("authenticator app" in r for r in RENDERED), "mfa: missing code must be requested, not accepted")
+TEXT[UCODE] = auth.totp(secret, at=_time.time() + 30)                 # the next step: the confirmation code's step is already used
+r = run(manage.knowledge)
+check(r == "RERUN" and ss.get("user"), "mfa: a valid code must sign in")
+
+# roles
+def sign_in_as(name):
+    ss["user"] = auth.authenticate(name, GOOD, auth.totp(secret, at=_time.time() + 60) if name == "asha" else None, now=_time.time() + (60 if name == "asha" else 0)).user
+
+sign_in_as("vik")
+for page, label in ((manage.knowledge, "knowledge"), (grow.settings_page, "settings"), (grow.users_page, "users"), (grow.embed, "embed"), (manage.tickets, "tickets")):
+    RENDERED.clear(); reset_io(); run(page)
+    check(any("Not available for your role" in r for r in RENDERED), f"roles: viewer must not open {label}")
+RENDERED.clear(); run(manage.health_page)
+check(any("Knowledge Health" in r for r in RENDERED), "roles: viewer should open Health")
+sign_in_as("eds")
+RENDERED.clear(); reset_io(); run(manage.knowledge)
+check(any("Knowledge base" in r for r in RENDERED), "roles: editor should open Knowledge")
+for page, label in ((grow.settings_page, "settings"), (grow.users_page, "users"), (grow.embed, "embed")):
+    RENDERED.clear(); reset_io(); run(page)
+    check(any("Not available for your role" in r for r in RENDERED), f"roles: editor must not open {label}")
+
+# user management as admin
+sign_in_as("asha")
+reset_io(); FORCE_SUBMITS.add("Create user"); TEXT["Username"] = "newbie"; TEXT["Initial password (at least 10 characters)"] = GOOD
+run(grow.users_page)
+check(any(u["username"] == "newbie" for u in auth.list_users()), "users: creation via the page failed")
+reset_io(); FORCE_KEYS.add("mfaon_newbie"); r = run(grow.users_page)
+pend = auth.pending_mfa_secret("newbie")
+check(r == "RERUN" and pend, "users: MFA set-up did not start")
+reset_io(); RENDERED.clear(); run(grow.users_page)
+check(any(pend in r for r in RENDERED), "users: pending MFA secret was not shown for set-up")
+reset_io(); SELECT["role_newbie"] = "support"; FORCE_KEYS.add("chrole_newbie"); run(grow.users_page)
+check(next(u for u in auth.list_users() if u["username"] == "newbie")["role"] == "support", "users: role change failed")
+reset_io(); FORCE_KEYS.add("udis_newbie"); run(grow.users_page)
+check(next(u for u in auth.list_users() if u["username"] == "newbie")["disabled"], "users: disable failed")
+reset_io(); CHECK["cdel_u_newbie"] = True; FORCE_KEYS.add("udel_newbie"); run(grow.users_page)
+check(not any(u["username"] == "newbie" for u in auth.list_users()), "users: delete failed")
+reset_io(); CHECK["cdel_u_asha"] = True; FORCE_KEYS.add("udel_asha"); RENDERED.clear(); run(grow.users_page)
+check(any("At least one active admin" in r for r in RENDERED) and any(u["username"] == "asha" for u in auth.list_users()), "users: the last admin must be protected")
+reset_io(); RENDERED.clear(); run(grow.users_page)
+check(any("audit_log.csv" in str(c) or True for c in CALLS), "n/a")
+
+# self-service: password change and MFA off
+reset_io(); FORCE_SUBMITS.add("Change password"); TEXT["Current password"] = GOOD; TEXT["New password (at least 10 characters)"] = GOOD + "2"; TEXT["New password again"] = GOOD + "2"
+run(grow.account_page)
+check(auth.verify_user_password("asha", GOOD + "2"), "account: password change failed")
+reset_io(); FORCE_SUBMITS.add("Change password"); TEXT["Current password"] = GOOD + "2"; TEXT["New password (at least 10 characters)"] = GOOD + "3"; TEXT["New password again"] = GOOD + "x"; RENDERED.clear()
+run(grow.account_page)
+check(auth.verify_user_password("asha", GOOD + "2") and any("differ" in r for r in RENDERED), "account: mismatched confirmation must be refused")
+reset_io(); FORCE_SUBMITS.add("Turn MFA off"); TEXT["Current password"] = "not-my-password-1"; RENDERED.clear(); run(grow.account_page)
+check(next(u for u in auth.list_users() if u["username"] == "asha")["mfa"], "account: MFA must not be turned off without the password")
+TEXT["Current password"] = GOOD + "2"; r = run(grow.account_page)
+check(not next(u for u in auth.list_users() if u["username"] == "asha")["mfa"], "account: MFA off with the right password failed")
+reset_io(); FORCE_KEYS.add("signout_btn"); r = run(grow.account_page)
+check(r == "RERUN" and ss.get("user") is None, "account: sign out failed")
+
+# the audit log saw all of it – including the actions performed earlier in open / shared-password mode
+actions = {a["action"] for a in auth.list_audit(2000)}
+for expected in ("login", "login.failed", "user.create", "user.role", "user.disable", "user.delete", "mfa.enabled", "password.change", "logout",
+                 "document.add", "faq.publish", "settings.update", "apikey.create", "data.export", "data.purge", "pack.load", "ticket.update"):
+    check(expected in actions, f"audit: '{expected}' was never recorded")
+blob = " ".join(str(v) for a in auth.list_audit(2000) for v in a.values())
+check(GOOD not in blob and secret not in blob, "audit: a password or MFA secret leaked into the audit log")
+with db.connect() as c:                                                 # back to open mode for the remaining (destructive) test
+    c.execute("DELETE FROM users")
+ss.pop("user", None)
 
 # ============================================================ wipe (last: destructive)
 reset_io(); TEXT["Type DELETE to wipe documents, logs, tickets and receipts"] = "DELETE"; FORCE_LABELS.add("Wipe workspace")

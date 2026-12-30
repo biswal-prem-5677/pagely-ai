@@ -1,4 +1,4 @@
-"""Dependency-free static check: report names that are used but never defined (typos, missing imports) in every branch of every file.
+"""Dependency-free static check: report names that are used but never defined (typos, missing imports) and local variables that shadow imports, in every branch of every file.
 
     python scripts/check_names.py            # exits 1 if anything is found
 
@@ -20,6 +20,7 @@ def check_file(path: Path) -> list[str]:
     src = path.read_text(encoding="utf-8")
     top = symtable.symtable(src, str(path), "exec")
     known = defined_at_module(top) | set(dir(builtins)) | SPECIAL
+    imported = {s.get_name() for s in top.get_symbols() if s.is_imported()}
     problems: list[str] = []
 
     def visit(tab: symtable.SymbolTable, module_level: bool) -> None:
@@ -31,6 +32,8 @@ def check_file(path: Path) -> list[str]:
                 undefined = s.is_global() and s.is_referenced() and name not in known
             if undefined:
                 problems.append(f"{path.relative_to(ROOT)}: '{name}' is used in {tab.get_name()}() but never defined")
+            elif not module_level and tab.get_type() == "function" and s.is_local() and s.is_assigned() and not s.is_parameter() and name in imported:
+                problems.append(f"{path.relative_to(ROOT)}: {tab.get_name()}() assigns to '{name}', which is also an import – any earlier use in that function raises UnboundLocalError")
         for child in tab.get_children():
             visit(child, False)
 

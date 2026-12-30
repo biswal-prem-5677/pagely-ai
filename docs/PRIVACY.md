@@ -9,6 +9,8 @@ Pagely AI is self-hosted software: **you** are the controller of whatever you pu
 | Questions, answers, outcome, rating | `queries` table | Personal data masked first by default (`REDACT_LOGS`). Deleted by `RETENTION_DAYS`, the Settings page, or wipe. |
 | Answer receipts | `receipts` table / downloads | Contain the (masked) question, answer, quotes and document hashes. Kept in a signed chain; retention purges keep it verifiable. |
 | Escalation tickets | `tickets` table | Contain what the visitor typed into the "talk to a human" form (name, contact, note) – **not** masked, because staff need it. |
+| Staff accounts | `users` table | Username, role, a salted PBKDF2 password hash and (if MFA is on) the authenticator secret – encrypted at rest when `PAGELY_MASTER_KEY` is set. |
+| Audit log | `audit_log` table | Who did what and when (sign-ins, user/role changes, document, setting, key and data actions) with the client address for sign-ins. Never passwords or secrets. Included in the export; not covered by `RETENTION_DAYS`. |
 | API keys | `api_keys` table | Only a SHA-256 hash; the secret is shown once. |
 | Signing key for receipts | `meta` table | Private key at rest in the database file (owner-only permissions). Protect the file and every backup. |
 

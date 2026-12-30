@@ -4,7 +4,7 @@ _Generated from `pagely/features.py` by `scripts/gen_features_doc.py` – do not
 
 **Everything marked Live is free today.** Tiers describe how features are *planned* to be packaged later; prices are not decided and nothing is locked (`ENFORCE_TIERS = False`). Every live feature lists the automated tests that prove it (`tests/test_features.py` fails if a listed test does not exist). Planned features make no claims and are not available.
 
-**29 live · 13 planned**
+**32 live · 13 planned**
 
 ## Core
 
@@ -47,6 +47,7 @@ _Trust, compliance and growth tools for a business running this in production._
 | **Data export and retention** | Download everything in open formats; auto-purge old logs without breaking the receipt chain; wipe on demand. | Live · free now | Settings | `test_ops.TestDataPortability.test_export_has_no_secrets`<br>`test_ops.TestDataPortability.test_retention_keeps_chain_verifiable_and_wipe_clears` |
 | **Retrieval calibration** | Measures the relevance threshold from your own questions instead of guessing it. | Live · free now | scripts/calibrate.py | `test_tools.TestCalibrationLogic.test_recommend_picks_highest_threshold_keeping_recall`<br>`test_tools.TestCalibrationLogic.test_keyword_coverage_cannot_inflate_the_recommendation` |
 | **Evaluation harness with industry banks** | Re-measure recall, abstention, conflict detection, citation correctness and receipt integrity on your documents. | Live · free now | scripts/run_eval.py | `test_templates.TestTemplates.test_banks_validate_against_documents` |
+| **Encrypted secrets at rest** | With PAGELY_MASTER_KEY set, the receipt signing key and MFA secrets are encrypted in the database; existing keys are migrated in place and a wrong key fails loudly instead of regenerating anything. | Live · free now | Deployment | `test_vault.TestVault.test_new_signing_key_is_encrypted_at_rest_and_still_signs`<br>`test_vault.TestVault.test_existing_plaintext_key_is_migrated_in_place_without_changing_the_key`<br>`test_vault.TestVault.test_wrong_or_missing_master_key_fails_loudly_and_never_regenerates_the_key` |
 | **Head-to-head benchmark** | Score any system's answers to the same questions with the same deterministic rules, with confidence intervals and a paired significance test – so “better than X” can be shown, or disproved. | Live · free now | scripts/compare_systems.py | `test_benchmark.TestScoring.test_each_outcome_type`<br>`test_benchmark.TestExportAndCompare.test_paired_comparison_is_honest_about_small_differences`<br>`test_benchmark.TestExportAndCompare.test_cli_end_to_end_with_pagely_offline_against_itself` |
 | **Learned factual-consistency check** | An optional trained entailment / hallucination-detection model on top of the current term-overlap checks. | Planned · not available | – | – |
 
@@ -56,8 +57,10 @@ _Team and channel features._
 
 | Feature | What it does | Status | Where | Verified by |
 |---|---|---|---|---|
+| **Named users, roles and MFA** | Four roles (admin, editor, support, viewer) with per-page permissions, authenticator-app MFA checked against the RFC 6238 test vectors, lockout, self-service password and MFA, and a command-line recovery tool. | Live · free now | Users · My account | `test_auth.TestTotp.test_rfc6238_published_vectors`<br>`test_auth.TestSignIn.test_mfa_enrolment_and_login`<br>`test_auth.TestSignIn.test_lockout_after_repeated_failures_and_recovery`<br>`test_auth.TestUsersAndRoles.test_permissions_by_role`<br>`test_ui_smoke.TestUiSmoke.test_every_page_and_flow_runs_against_stubbed_streamlit`<br>`test_manage_users_cli.TestManageUsersCli.test_recovery_workflow` |
+| **Per-user audit log** | Every sign-in, failed sign-in, user or role change, and document, answer, setting, key and data action is recorded against the person who did it – never with secrets – and can be downloaded. | Live · free now | Users → Audit log | `test_auth.TestAuditLog.test_records_who_did_what_and_never_secrets` |
 | **Multiple workspaces** | Separate knowledge bases, branding and keys per brand, client or department. | Planned · not available | – | – |
-| **Roles and approvals** | Editor / reviewer / admin roles; approval flow before a document or owner answer goes live. | Planned · not available | – | – |
+| **Approval workflow** | A reviewer must approve a document or owner answer before it goes live. | Planned · not available | – | – |
 | **Auto-sync connectors** | Keep documents in sync with Google Drive, Notion, SharePoint or a website crawl. | Planned · not available | – | – |
 | **WhatsApp, Slack and Teams channels** | Answer where customers and staff already are. | Planned · not available | – | – |
 | **Helpdesk integrations** | Create tickets in Zendesk, Freshdesk or Jira Service Management. | Planned · not available | – | – |

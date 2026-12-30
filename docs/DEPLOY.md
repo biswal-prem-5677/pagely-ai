@@ -35,7 +35,8 @@ Streamlit needs WebSocket support (Caddy handles it; with nginx add the `Upgrade
 
 ## 3. First-run checklist
 
-1. Sign in (Admin) → **Settings → Engine → Test LLM connection** and **Test embeddings**.
+1. Sign in with the shared `ADMIN_PASSWORD`, then open **Users** and create your own named admin (the shared password stops working once the first user exists – note the new password first). Turn on MFA under **My account**. Create further users with the narrowest role that does the job (`viewer`, `support`, `editor`).
+   Then **Settings → Engine → Test LLM connection** and **Test embeddings**.
 2. Load a pack or upload documents; run **Health**.
 3. **Embed & API → Keys**: create a *customer* key for the website (never put an *employee* key in a web page).
 4. Ask a handful of real questions; open one receipt and verify it.
@@ -65,7 +66,9 @@ On a **1-vCPU** machine with the offline engine (no model call), `scripts/loadte
 In production the **model call dominates** (typically seconds), so concurrency is bounded by your model's rate limits: use `DAILY_QUESTION_CAP`, `RATE_LIMIT_PER_MIN` (per client IP) and `KEY_RATE_LIMIT_PER_MIN` (per key). Run the load test against your real configuration before promising capacity. SQLite on one node is the architectural ceiling; there is no high-availability setup.
 
 ## 8. Security checklist
-- [ ] Strong `ADMIN_PASSWORD`; `EMPLOYEE_PASSCODE` if you use Employee mode. Sign-in is throttled but has no MFA or SSO yet.
+- [ ] Strong `ADMIN_PASSWORD` for bootstrap; named users with MFA for everyday use; `EMPLOYEE_PASSCODE` if you use Employee mode. No SSO yet.
+- [ ] `PAGELY_MASTER_KEY` set from a secrets manager / Docker secret, **not** stored in `data/`, `.env` in the repo, or backups. Losing it makes encrypted secrets unrecoverable (back it up separately).
+- [ ] Know the recovery path: `python scripts/manage_users.py reset-password|mfa-disable <user>` on the server (audited).
 - [ ] `ALLOWED_ORIGINS` set to your site(s), not `*`.
 - [ ] TLS in front of both services; app and API ports not exposed publicly.
 - [ ] `data/` (and backups) readable only by the service user – it contains the signing key.

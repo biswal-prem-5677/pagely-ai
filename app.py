@@ -50,16 +50,24 @@ def main() -> None:
         "tickets": P(manage.tickets, title="Escalations", icon="🎫", url_path="escalations"),
         "embed": P(grow.embed, title="Embed & API", icon="🔌", url_path="embed"),
         "settings": P(grow.settings_page, title="Settings", icon="⚙️", url_path="settings"),
+        "users": P(grow.users_page, title="Users", icon="👥", url_path="users"),
+        "account": P(grow.account_page, title="My account", icon="👤", url_path="account"),
         "login": P(ui.login_form, title="Admin sign-in", icon="🔒", url_path="admin-login"),
     }
     ui.PAGES.clear()
     ui.PAGES.update(pages)
     nav = {"Use": [pages[k] for k in ("home", "ask", "verify", "how", "plans")]}
-    if ui.is_admin():
-        nav["Manage"] = [pages[k] for k in ("knowledge", "health", "insights", "tickets")]
-        nav["Grow"] = [pages[k] for k in ("embed", "settings")]
-    else:
+    if ui.current_role() is None:
         nav["Admin"] = [pages["login"]]
+    else:
+        manage_pages = [pages[k] for k, perm in (("knowledge", "documents"), ("health", "health"), ("insights", "insights"), ("tickets", "tickets")) if ui.can(perm)]
+        grow_pages = [pages[k] for k, perm in (("embed", "keys"), ("settings", "settings"), ("users", "users")) if ui.can(perm)]
+        if manage_pages:
+            nav["Manage"] = manage_pages
+        if grow_pages:
+            nav["Grow"] = grow_pages
+        if ui.auth_mode() == "accounts":
+            nav["Account"] = [pages["account"]]
     current = st.navigation(nav)
 
     with st.sidebar:
@@ -68,9 +76,11 @@ def main() -> None:
         st.markdown(ui.chip(f"LLM: {eng['llm']}", "ok" if eng["llm_on"] else "warn") + ui.chip("semantic search" if eng["semantic"] else "keyword search", "ok" if eng["semantic"] else "warn"), unsafe_allow_html=True)
         if not eng["llm_on"]:
             st.caption("No LLM key: answers are extracted passages.")
-        if s.admin_password and st.session_state.admin_ok and st.button("Lock admin pages"):
-            st.session_state.admin_ok = False
-            st.rerun()
+        if ui.auth_mode() != "open" and ui.is_staff():
+            st.caption(f"Signed in: {ui.actor()} ({ui.current_role()})")
+            if st.button("Sign out", key="sidebar_signout"):
+                ui.sign_out()
+                st.rerun()
     current.run()
 
 

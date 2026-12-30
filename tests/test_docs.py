@@ -25,8 +25,11 @@ class TestDocsMatchCode(unittest.TestCase):
         txt = (ROOT / ".env.example").read_text(encoding="utf-8")
         return set(re.findall(r"^\s*#?\s*([A-Z][A-Z0-9_]+)=", txt, re.M))
 
+    # Read by command-line tools only, and deliberately NOT offered in .env.example: a password must never be written into a config file.
+    CLI_ONLY = {"PAGELY_NEW_PASSWORD"}
+
     def test_every_setting_the_code_reads_is_documented(self):
-        missing = self.env_in_code() - self.env_in_example()
+        missing = self.env_in_code() - self.env_in_example() - self.CLI_ONLY
         self.assertEqual(missing, set(), f"settings read by the code but missing from .env.example: {sorted(missing)}")
 
     def test_every_documented_setting_is_actually_used(self):

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0
+
+### Added
+- **Named users, four roles and authenticator-app MFA.** Admin / editor / support / viewer with per-page permissions; TOTP checked against the RFC 6238 published test vectors, with replay protection; persistent lockout; self-service password and MFA (My account); Users page; `scripts/manage_users.py` for recovery. The shared `ADMIN_PASSWORD` is now a break-glass login that stops working once the first user exists, so MFA cannot be bypassed.
+- **Per-user audit log** of sign-ins, failed sign-ins, user/role changes and document, answer, setting, key and data actions (never secrets); downloadable; included in the data export (without hashes or keys).
+- **Encrypted secrets at rest**: optional `PAGELY_MASTER_KEY` encrypts the receipt signing key and MFA secrets; existing keys are migrated in place; a wrong or missing key fails loudly and never regenerates the signing key.
+- **Head-to-head benchmark** (`scripts/compare_systems.py`, docs/BENCHMARK.md): score any system's answers to the same question bank with the same deterministic rules, Wilson intervals and an exact paired McNemar test.
+- Static check now flags local variables that shadow imports.
+
+### Fixed
+- A start-up crash in the new role-aware navigation (a local variable hid the imported `manage` module) – caught by the UI smoke test before release.
+- In shared-password mode, access now depends only on the sign-in flag, so stale session data can never keep a locked-out visitor signed in.
+
 ## 0.2.0 – security, operations and honesty pass
 - **Fixed (found by load testing):** a race that created several receipt-signing keys when requests arrived together, leaving early receipts unverifiable; a listen queue of 5 that reset connections under bursts.
 - **Security:** model output sanitised (no images/HTML/ungrounded URLs); per-client and per-key rate limits, daily question cap, request timeouts and size limits, trusted-proxy handling, CSP and other headers, sign-in throttling, owner-only data files, Streamlit telemetry off, non-root containers, compose requires `ADMIN_PASSWORD`, Dependabot.

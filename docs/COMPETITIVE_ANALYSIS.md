@@ -21,14 +21,15 @@
 ## 3. Where Pagely is genuinely differentiated (the combination, not any single feature)
 1. **Evidence-first by design, in one self-hosted package:** verbatim-quote verification, claim- and number-level checks shown as explicit pass/warn/fail, strict mode, signed receipts, as-of answers, "what changed?" answers from verified comparisons, Health audit, owner-answer gap loop.
 2. **Ready-made industry packs with their own evaluation banks** (e-commerce, HR, university, hotel, SaaS docs, clinic) so a visitor with that pain can see – and re-measure – the result in minutes.
-3. **Claims tied to tests:** every live feature in the registry names an automated test; planned features claim nothing; docs are checked against the code.
+3. **Claims you can test yourself:** `scripts/compare_systems.py` scores any system's answers to the same questions with the same deterministic rules and an exact paired significance test (docs/BENCHMARK.md), so "better than X" is something you can demonstrate or disprove.
+3b. **Claims tied to tests:** every live feature in the registry names an automated test; planned features claim nothing; docs are checked against the code.
 4. **Free and self-hosted:** your documents stay on your machine; you can use a local model; no per-resolution fee; no telemetry.
 5. **Candid limits** (docs/PRODUCTION_READINESS.md) – unusual in this market, and useful to buyers.
 
 ## 4. Where Pagely is behind (be upfront about this)
 - **Scale and reliability:** single node, SQLite, no high availability. Measured on 1 vCPU with the offline engine: ~80–94 requests/s with zero errors up to 64 concurrent clients – adequate for small/medium use, not a replacement for a hosted platform's infrastructure.
 - **Channels and integrations:** website widget + REST API only. No WhatsApp, Slack, Teams, voice, or helpdesk (Zendesk/Freshdesk/Salesforce) integrations; no auto-syncing connectors.
-- **Security and governance:** one shared admin password (throttled), no SSO/SAML, roles, MFA or per-user audit; no independent pen test; no SOC 2 / ISO certifications.
+- **Security and governance:** named users, four roles, TOTP MFA and a per-user audit log exist, but there is no SSO/SAML, passkeys or approval workflow; no independent pen test; no SOC 2 / ISO certifications.
 - **Document handling:** no OCR for scanned PDFs; tables are flattened; no incremental indexing.
 - **Quality evidence:** answer quality has **not** been measured with a real model yet; verification is lexical rather than learned.
 - **Product maturity:** no customer base, support, SLA, or track record; the UI has not been seen in a real browser by its author.

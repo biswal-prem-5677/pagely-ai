@@ -33,6 +33,7 @@ Or use **your own documents**: upload PDF, DOCX, TXT, MD or CSV. Your situation 
 | Hope the docs are fine | **Knowledge Health**: expired, stale, contradictory, duplicate, unsafe documents – with evidence | Health |
 | Unanswered questions disappear | **Gap → answer loop**: write the answer, it becomes a citable source, re-tested instantly | Insights |
 | Needs a developer to embed | One `<script>` tag: widget with sources, trust badge, receipt link, feedback, human handoff; REST API with scoped keys | Embed & API |
+| One shared admin password | **Named users, four roles, authenticator-app MFA, lockout and a per-user audit log**; signing key and MFA secrets encrypted at rest with a master key | Users · My account |
 | Sends everything to the model | Emails, phones, cards, ID numbers masked before logs, receipts and (by default) the model; export / retention / wipe | Settings |
 
 > **Honest context.** None of these ideas is new on its own: signed answer receipts exist in open-source libraries, version-aware retrieval is an active research area, and verification workflows exist in knowledge tools. Large vendors are far ahead on channels, integrations, scale and compliance. Pagely AI's bet is the *combination* – evidence-first, self-hosted, free, and ready to run per industry. See **[docs/COMPETITIVE_ANALYSIS.md](docs/COMPETITIVE_ANALYSIS.md)** for a sourced comparison and **[docs/PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md)** for what is and isn't production-ready.
@@ -108,7 +109,7 @@ Environment variables / `.env` (see `.env.example`); branding, safety, privacy a
 | Embeddings / retrieval | `EMBEDDING_BACKEND`, `EMBEDDING_MODEL`, `MIN_DENSE`, `RERANKER` (optional cross-encoder), `TOP_K`, `CHUNK_CHARS` |
 | Trust | `VERIFY_WITH_LLM`, `STRICT_VERIFICATION`, `RECEIPT_SECRET`, `REVIEW_DAYS` |
 | Privacy | `REDACT_LOGS`, `REDACT_LLM`, `RETENTION_DAYS`, `GUARDRAIL` |
-| Access | `ADMIN_PASSWORD` (compose requires it), `EMPLOYEE_PASSCODE`, `ALLOWED_ORIGINS` |
+| Access | `ADMIN_PASSWORD` (compose requires it; break-glass until the first named user exists), `EMPLOYEE_PASSCODE`, `ALLOWED_ORIGINS`, `PAGELY_MASTER_KEY` (encrypts the signing key and MFA secrets at rest) |
 | Abuse / cost | `RATE_LIMIT_PER_MIN` (per client IP), `KEY_RATE_LIMIT_PER_MIN` (per API key), `DAILY_QUESTION_CAP`, `TRUST_PROXY_HOPS`, `LOG_REQUESTS` |
 | Storage | `PAGELY_DATA_DIR`, `MAX_UPLOAD_MB` |
 | Demo | `AUTO_SEED_SAMPLES=1`, `AUTO_SEED_PACK=ecommerce` |
@@ -160,7 +161,7 @@ python scripts/loadtest_api.py --key pgl_…       # load-test a running API ser
 * “Verified” means *supported by the cited text*, not that the document is correct – that is what Health helps with.
 * Receipts detect modification and removal inside the log; deleting only the newest receipts is detectable only if someone retained the latest hash (see docs/VERIFICATION.md).
 * The in-memory index is rebuilt after any document change (≈6 s at 50,000 passages); incremental updates are not built.
-* One shared admin password (throttled; no MFA/SSO), single workspace, SQLite on one node (no high availability) – multi-tenant, roles and SSO are on the roadmap (docs/FEATURES.md), not built.
+* Named accounts with roles and TOTP MFA – but no SSO/SAML or passkeys; single workspace; SQLite on one node (no high availability) – multi-tenant, roles and SSO are on the roadmap (docs/FEATURES.md), not built.
 * Hinglish/Hindi quality depends on the LLM and embedding model; the offline mode is lexical.
 * No license file is included yet – choose one before publishing. No compliance certifications; no independent security review.
 
@@ -168,12 +169,12 @@ python scripts/loadtest_api.py --key pgl_…       # load-test a running API ser
 
 ```
 app.py                       Streamlit router (Use · Manage · Grow, admin gate)
-pagely/                    config · db · ingest · embeddings · retrieval · llm · rag · trust · receipts · privacy · sanitize · health · authoring
+pagely/                    config · db · ingest · embeddings · retrieval · llm · rag · trust · receipts · privacy · sanitize · health · authoring · auth · vault · benchmark
                              compare · analytics · templates · features · dataio · calibrate · server · apikeys · ratelimit · ui/
 pagely/static/             widget.js · widget-demo.html
 sample_docs/  templates/     e-commerce documents · five more industry packs (all fictional)
 eval/                        test_bank.json (e-commerce) · packs/*.json
-scripts/                     run_eval · calibrate · bench_retrieval · loadtest_api · backup · verify_receipt · check_names · seed_demo · make_sample_docs · gen_features_doc
+scripts/                     run_eval · compare_systems · calibrate · bench_retrieval · loadtest_api · backup · manage_users · verify_receipt · check_names · seed_demo · make_sample_docs · gen_features_doc
 tests/                       unit/integration tests · ui_smoke.py (stub Streamlit) · widget_smoke.js (fake DOM)
 docs/                        VERIFICATION · DEPLOY · PRIVACY · PRODUCTION_READINESS · COMPETITIVE_ANALYSIS · FEATURES (generated) · ADD_A_PACK · DEMO_SCRIPT · CASE_STUDY
 ```

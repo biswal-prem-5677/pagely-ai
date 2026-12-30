@@ -31,6 +31,17 @@ class TestNameChecker(unittest.TestCase):
         for ok in ("'os'", "'len'", "'range'"):
             self.assertNotIn(ok, found)
 
+    def test_detects_a_local_variable_that_shadows_an_import(self):
+        """The exact mistake that would have crashed the app on start-up: `manage = [...]` inside main() hides the imported module `manage`."""
+        import check_names
+
+        bad = Path(tempfile.mkdtemp()) / "shadow.py"
+        bad.write_text("import os\nfrom pkg import manage\n\ndef main():\n    pages = {'k': manage.knowledge}\n    manage = [1, 2]\n    return pages, manage\n\ndef fine(manage):\n    return manage\n\ndef also_fine():\n    other = os.sep\n    return other\n")
+        check_names.ROOT = bad.parent
+        found = " ".join(check_names.check_file(bad))
+        self.assertIn("main() assigns to 'manage'", found)
+        self.assertNotIn("fine()", found)                                           # parameters and unrelated locals are not flagged
+
     def test_repository_has_no_undefined_names(self):
         import importlib
 

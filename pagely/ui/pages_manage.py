@@ -20,13 +20,6 @@ VERSION_LABEL = {"current": "🟢 current", "superseded": "⛔ superseded", "und
 EXTS = ["pdf", "docx", "txt", "md", "csv"]
 
 
-def _gate() -> bool:
-    if ui.is_admin():
-        return True
-    ui.login_form()
-    return False
-
-
 def _ingest_uploads(files, audience: str, replace_id: str | None = None) -> None:
     with st.status("Processing documents…", expanded=True) as status:
         for f in files:
@@ -34,6 +27,7 @@ def _ingest_uploads(files, audience: str, replace_id: str | None = None) -> None
                 tmp.write(f.getbuffer())
             try:
                 ingest.ingest_file(tmp.name, filename=f.name, audience=audience, replace_doc_id=replace_id, progress=lambda m, n=f.name: st.write(f"**{n}** – {m}"))
+                ui.audit("document.replace" if replace_id else "document.add", f"{f.name} ({audience})")
                 st.write(f"✅ {f.name} indexed")
             except ingest.DuplicateDocument as e:
                 st.write(f"⚠️ {f.name}: {e}")
@@ -55,12 +49,14 @@ def _faq_parts(doc: dict) -> tuple[str, str]:
 
 # ============================================================================ Knowledge
 def knowledge() -> None:
-    if not _gate():
+    if not ui.gate("documents"):
         return
     st.title("📚 Knowledge base")
     s = settings()
-    if not s.admin_password:
-        st.markdown(ribbon("warn", "Admin pages are not password-protected.", "Set ADMIN_PASSWORD before exposing this app publicly."), unsafe_allow_html=True)
+    if ui.auth_mode() == "open":
+        st.markdown(ribbon("warn", "Sign-in is off (open mode).", "Anyone who can reach this app can manage it. Set ADMIN_PASSWORD, or create named users on the Users page, before exposing it."), unsafe_allow_html=True)
+    elif ui.auth_mode() == "legacy":
+        st.markdown(ribbon("info", "Shared-password mode.", "Create named users with roles and MFA on the Users page; the shared password stops working once the first user exists."), unsafe_allow_html=True)
     docs = db.list_documents()
     ready = [d for d in docs if d["processing_status"] == "ready"]
     m = st.columns(5)
@@ -99,6 +95,7 @@ def knowledge() -> None:
                 a1, a2, a3 = st.columns([1, 2, 1])
                 new_aud = a1.selectbox("Audience", ["customer", "internal", "both"], index=["customer", "internal", "both"].index(d["audience"]), key=f"aud_{d['id']}")
                 if new_aud != d["audience"]:
+                    ui.audit("document.audience", f"{d['filename']}: {d['audience']} -> {new_aud}")
                     db.update_document(d["id"], audience=new_aud)
                     db.bump_kb_version()
                     st.rerun()
@@ -109,6 +106,7 @@ def knowledge() -> None:
                         st.rerun()
                 confirm = a3.checkbox("Confirm delete", key=f"cd_{d['id']}")
                 if a3.button("🗑 Delete", key=f"del_{d['id']}", disabled=not confirm):
+                    ui.audit("document.delete", d["filename"])
                     ingest.delete_document(d["id"])
                     st.rerun()
 
@@ -124,6 +122,8 @@ def knowledge() -> None:
     with t_write:
         st.markdown("Write an answer yourself – it is stored as its own citable document with author and date, so the assistant can quote it. " + "")
         st.markdown(pro_badge(), unsafe_allow_html=True)
+        if not ui.can("faq"):
+            st.caption("Your role can view owner answers but not write them.")
         with st.form("faq_new", clear_on_submit=True):
             q = st.text_input("Question people ask")
             a = st.text_area("Your answer (facts only – this becomes a source)", height=120)
@@ -132,7 +132,10 @@ def knowledge() -> None:
             author = c2.text_input("Approved by", value="Owner")
             if st.form_submit_button("Publish answer", type="primary"):
                 try:
+                    if not ui.can("faq"):
+                        raise ingest.IngestError("Your role cannot publish owner answers.")
                     out = authoring.publish_answer(q, a, author=author, audience=aud)
+                    ui.audit("faq.publish", q[:120])
                     st.success("Published. The assistant can now cite it.")
                 except ingest.IngestError as e:
                     st.error(str(e))
@@ -146,11 +149,15 @@ def knowledge() -> None:
                     na = st.text_area("Answer", value=a0, height=100)
                     if st.form_submit_button("Save changes"):
                         try:
+                            if not ui.can("faq"):
+                                raise ingest.IngestError("Your role cannot edit owner answers.")
                             ingest.ingest_faq(nq, na, audience=d["audience"], replace_doc_id=d["id"])
+                            ui.audit("faq.edit", nq[:120])
                             st.rerun()
                         except ingest.IngestError as e:
                             st.error(str(e))
-                if st.button("🗑 Delete this answer", key=f"faqdel_{d['id']}"):
+                if ui.can("faq") and st.button("🗑 Delete this answer", key=f"faqdel_{d['id']}"):
+                    ui.audit("faq.delete", q0[:120])
                     ingest.delete_document(d["id"])
                     st.rerun()
 
@@ -198,6 +205,7 @@ def knowledge() -> None:
         for t in templates.TEMPLATES.values():
             if st.button(f"{t.icon} Load “{t.title}”", key=f"kpack_{t.id}"):
                 with st.status(f"Loading {t.title}…", expanded=True) as stt:
+                    ui.audit("pack.load", t.id)
                     templates.load_template(t.id, progress=st.write)
                     stt.update(label="Ready", state="complete")
                 st.rerun()
@@ -205,7 +213,7 @@ def knowledge() -> None:
 
 # ============================================================================ Health
 def health_page() -> None:
-    if not _gate():
+    if not ui.gate("health"):
         return
     st.title("🩺 Knowledge Health")
     st.markdown(pro_badge(), unsafe_allow_html=True)
@@ -243,7 +251,7 @@ def health_page() -> None:
 
 # ============================================================================ Insights
 def insights() -> None:
-    if not _gate():
+    if not ui.gate("insights"):
         return
     st.title("📊 Insights")
     ss = st.session_state
@@ -269,6 +277,9 @@ def insights() -> None:
         st.success("Every question asked so far was covered by the documents (or has been fixed).")
     for n, g in enumerate(gaps):
         with st.expander(f"❓ “{g['example']}” · asked {g['count']}×"):
+            if not ui.can("faq"):
+                st.caption("Your role can see this gap but not publish an answer.")
+                continue
             with st.form(f"gap_{n}"):
                 ans = st.text_area("Your answer (facts only – this becomes a source)", height=100, key=f"gapans_{n}")
                 c1, c2 = st.columns(2)
@@ -277,6 +288,7 @@ def insights() -> None:
                 if st.form_submit_button("Publish and re-test", type="primary"):
                     try:
                         out = authoring.publish_answer(g["example"], ans, author=author, audience=aud, query_ids=g["ids"])
+                        ui.audit("faq.publish", f"gap: {g['example'][:100]}")
                         fixed = authoring.verify_fix(g["example"])
                         ss.fix_results.insert(0, {"q": g["example"], "status": fixed.status, "cites": [c.filename for c in fixed.citations], "text": fixed.text})
                         st.rerun()
@@ -312,7 +324,7 @@ def insights() -> None:
 
 # ============================================================================ Escalations
 def tickets() -> None:
-    if not _gate():
+    if not ui.gate("tickets"):
         return
     st.title("🎫 Escalations")
     flt = st.selectbox("Show", ["all", "open", "in_progress", "resolved"])
@@ -331,5 +343,6 @@ def tickets() -> None:
             status = st.selectbox("Status", ["open", "in_progress", "resolved"], index=["open", "in_progress", "resolved"].index(t["status"]), key=f"ts_{t['id']}")
             note = st.text_area("Resolution note", value=t["resolution_note"] or "", key=f"tn_{t['id']}", height=70)
             if st.button("Save", key=f"tb_{t['id']}"):
+                ui.audit("ticket.update", f"{t['id']} -> {status}")
                 db.update_ticket(t["id"], status, note)
                 st.rerun()

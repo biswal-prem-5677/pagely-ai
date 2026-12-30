@@ -12,7 +12,7 @@ import uuid
 
 import streamlit as st
 
-from .. import db
+from .. import auth, db
 from ..config import settings
 from ..ratelimit import limiter
 
@@ -115,8 +115,68 @@ def init_state() -> None:
     ss.setdefault("health_report", None)
 
 
+def auth_mode() -> str:
+    """open: no sign-in (local development) · legacy: one shared ADMIN_PASSWORD, no named users · accounts: named users with roles"""
+    if auth.has_users():
+        return "accounts"
+    return "legacy" if settings().admin_password else "open"
+
+
+def current_user() -> dict | None:
+    return st.session_state.get("user")
+
+
+def current_role() -> str | None:
+    mode = auth_mode()
+    if mode == "open":
+        return "admin"
+    if mode == "accounts":
+        u = current_user()
+        return u["role"] if u else None
+    return "admin" if st.session_state.get("admin_ok") else None      # legacy: only the sign-in flag counts
+
+
+def can(perm: str) -> bool:
+    return auth.can(current_role(), perm)
+
+
+def is_staff() -> bool:
+    return current_role() is not None
+
+
 def is_admin() -> bool:
-    return (not settings().admin_password) or bool(st.session_state.get("admin_ok"))
+    return current_role() == "admin"
+
+
+def actor() -> str:
+    u = current_user()
+    return u["username"] if u else ("legacy-admin" if st.session_state.get("admin_ok") else "open-mode")
+
+
+def audit(action: str, detail: str = "") -> None:
+    """Record a sensitive action against the signed-in user (never pass secrets in `detail`)."""
+    auth.audit(actor(), current_role(), action, detail)
+
+
+def sign_out() -> None:
+    if is_staff() and auth_mode() != "open":
+        audit("logout")
+    for k in ("user", "admin_ok", "health_report", "export_blob", "new_key"):
+        st.session_state.pop(k, None)
+
+
+def gate(perm: str) -> bool:
+    """Show the page only to a signed-in user whose role has `perm`; otherwise show sign-in or an explanation."""
+    role = current_role()
+    if role is None:
+        login_form()
+        return False
+    if not auth.can(role, perm):
+        u = current_user() or {}
+        st.title("🚫 Not available for your role")
+        st.markdown(ribbon("warn", f"Signed in as {u.get('username', 'user')} ({role}).", f"This page needs the “{perm}” permission. Ask an admin if you need it."), unsafe_allow_html=True)
+        return False
+    return True
 
 
 def attempt_ok(kind: str) -> bool:
@@ -132,16 +192,31 @@ def attempt_ok(kind: str) -> bool:
 
 def login_form() -> None:
     s = settings()
-    st.title("🔒 Admin sign-in")
+    st.title("🔒 Sign in")
     st.caption("Management pages are protected. Visitors can still use Ask, Verify and Plans.")
-    with st.form("admin_login"):
-        pwd = st.text_input("Admin password", type="password")
-        if st.form_submit_button("Unlock", type="primary") and attempt_ok("admin"):
-            if hmac.compare_digest(pwd.encode(), s.admin_password.encode()):
-                st.session_state.admin_ok = True
-                st.rerun()
-            else:
-                st.error("Incorrect password.")
+    if auth_mode() == "accounts":
+        with st.form("login"):
+            username = st.text_input("Username")
+            pwd = st.text_input("Password", type="password")
+            code = st.text_input("Authenticator code (if you have set up MFA)", max_chars=7, help="6 digits from your authenticator app")
+            if st.form_submit_button("Sign in", type="primary") and attempt_ok("login"):
+                res = auth.authenticate(username, pwd, code, ip="app")
+                if res.ok:
+                    st.session_state["user"] = res.user
+                    st.rerun()
+                else:
+                    st.error(res.message)
+    else:  # legacy: the single shared ADMIN_PASSWORD (works only until the first named user exists)
+        with st.form("admin_login"):
+            pwd = st.text_input("Admin password", type="password")
+            if st.form_submit_button("Unlock", type="primary") and attempt_ok("admin"):
+                if hmac.compare_digest(pwd.encode(), s.admin_password.encode()):
+                    st.session_state.admin_ok = True
+                    auth.audit("legacy-admin", "admin", "login", "shared password")
+                    st.rerun()
+                else:
+                    auth.audit("legacy-admin", None, "login.failed", "wrong shared password")
+                    st.error("Incorrect password.")
 
 
 def rate_ok() -> bool:
