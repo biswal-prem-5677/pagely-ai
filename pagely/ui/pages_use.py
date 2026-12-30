@@ -344,7 +344,7 @@ def home() -> None:
                 if s.industry == t.id and has_docs:
                     if st.button("Open this assistant →", key=f"open_{t.id}", type="primary"):
                         ui.go("ask")
-                elif ui.can("documents"):
+                elif ui.can("documents") and ui.can_publish_live():
                     if st.button("Load this pack and try it →", key=f"pack_{t.id}", type="primary"):
                         with st.status(f"Loading {t.title}…", expanded=True) as status:
                             ui.audit("pack.load", f"{t.id}{' (replace)' if replace else ''}")

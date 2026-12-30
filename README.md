@@ -33,6 +33,7 @@ Or use **your own documents**: upload PDF, DOCX, TXT, MD or CSV. Your situation 
 | Hope the docs are fine | **Knowledge Health**: expired, stale, contradictory, duplicate, unsafe documents – with evidence | Health |
 | Unanswered questions disappear | **Gap → answer loop**: write the answer, it becomes a citable source, re-tested instantly | Insights |
 | Needs a developer to embed | One `<script>` tag: widget with sources, trust badge, receipt link, feedback, human handoff; REST API with scoped keys | Embed & API |
+| Anything uploaded is live at once | **Optional approval step**: uploads and owner answers stay invisible until a second person approves; replacements keep the current version live | Knowledge → Approvals |
 | One shared admin password | **Named users, four roles, authenticator-app MFA, lockout and a per-user audit log**; signing key and MFA secrets encrypted at rest with a master key | Users · My account |
 | Sends everything to the model | Emails, phones, cards, ID numbers masked before logs, receipts and (by default) the model; export / retention / wipe | Settings |
 
@@ -111,6 +112,7 @@ Environment variables / `.env` (see `.env.example`); branding, safety, privacy a
 | Privacy | `REDACT_LOGS`, `REDACT_LLM`, `RETENTION_DAYS`, `GUARDRAIL` |
 | Access | `ADMIN_PASSWORD` (compose requires it; break-glass until the first named user exists), `EMPLOYEE_PASSCODE`, `ALLOWED_ORIGINS`, `PAGELY_MASTER_KEY` (encrypts the signing key and MFA secrets at rest) |
 | Abuse / cost | `RATE_LIMIT_PER_MIN` (per client IP), `KEY_RATE_LIMIT_PER_MIN` (per API key), `DAILY_QUESTION_CAP`, `TRUST_PROXY_HOPS`, `LOG_REQUESTS` |
+| Approval | `REQUIRE_APPROVAL` (or the Settings toggle), `ALLOW_SELF_APPROVAL` (one-person teams only) |
 | Operations | `ESCALATION_WEBHOOK_URL` + `WEBHOOK_SECRET` (signed alert per new escalation, Slack-compatible), `METRICS_TOKEN` (enables Prometheus `GET /metrics`) |
 | Storage | `PAGELY_DATA_DIR`, `MAX_UPLOAD_MB` |
 | Demo | `AUTO_SEED_SAMPLES=1`, `AUTO_SEED_PACK=ecommerce` |

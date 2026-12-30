@@ -24,7 +24,7 @@ from . import db, vault
 ITERATIONS = 600_000            # OWASP guidance for PBKDF2-HMAC-SHA256
 ROLES = ("admin", "editor", "support", "viewer")
 PERMS: dict[str, set[str]] = {
-    "admin": {"documents", "faq", "compare", "health", "insights", "tickets", "keys", "settings", "data", "users", "audit"},
+    "admin": {"documents", "faq", "compare", "health", "insights", "tickets", "keys", "settings", "data", "users", "audit", "approve"},
     "editor": {"documents", "faq", "compare", "health", "insights", "tickets"},
     "support": {"tickets", "insights"},
     "viewer": {"insights", "health"},

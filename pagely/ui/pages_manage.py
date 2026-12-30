@@ -9,13 +9,13 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from .. import analytics, authoring, compare, db, health, ingest, suggestions, templates
+from .. import analytics, approvals, authoring, compare, db, health, ingest, suggestions, templates
 from ..config import settings
 from ..embeddings import get_embedder
 from . import common as ui
 from .common import chip, check_row, esc, fmt_ts, pro_badge, ribbon
 
-STATUS_ICON = {"ready": "✅", "failed": "❌", "embedding": "⏳", "extracting": "⏳", "queued": "⏳"}
+STATUS_ICON = {"pending_approval": "⏳", "ready": "✅", "failed": "❌", "embedding": "⏳", "extracting": "⏳", "queued": "⏳"}
 VERSION_LABEL = {"current": "🟢 current", "superseded": "⛔ superseded", "undated": "⚪ undated"}
 EXTS = ["pdf", "docx", "txt", "md", "csv"]
 
@@ -26,9 +26,11 @@ def _ingest_uploads(files, audience: str, replace_id: str | None = None) -> None
             with tempfile.NamedTemporaryFile(delete=False, suffix=Path(f.name).suffix) as tmp:
                 tmp.write(f.getbuffer())
             try:
-                ingest.ingest_file(tmp.name, filename=f.name, audience=audience, replace_doc_id=replace_id, progress=lambda m, n=f.name: st.write(f"**{n}** – {m}"))
-                ui.audit("document.replace" if replace_id else "document.add", f"{f.name} ({audience})")
-                st.write(f"✅ {f.name} indexed")
+                hold = settings().require_approval
+                ingest.ingest_file(tmp.name, filename=f.name, audience=audience, replace_doc_id=replace_id, progress=lambda m, n=f.name: st.write(f"**{n}** – {m}"),
+                                   hold_for_approval=hold, submitted_by=ui.actor())
+                ui.audit("document.replace" if replace_id else "document.add", f"{f.name} ({audience}){' – awaiting approval' if hold else ''}")
+                st.write(f"⏳ {f.name}: waiting for approval – nobody can see it yet" if hold else f"✅ {f.name} indexed")
             except ingest.DuplicateDocument as e:
                 st.write(f"⚠️ {f.name}: {e}")
             except ingest.IngestError as e:
@@ -66,7 +68,12 @@ def knowledge() -> None:
     m[3].metric("Passages", sum(d["chunks"] or 0 for d in ready))
     m[4].metric("Owner answers", sum(1 for d in ready if d["kind"] == "faq"))
 
-    t_docs, t_add, t_write, t_cmp, t_more = st.tabs(["📄 Documents", "➕ Add files", "✍️ Write an answer", "🔁 Compare versions", "⚙️ Packs & maintenance"])
+    queue = approvals.pending()
+    labels = ["📄 Documents", "➕ Add files", "✍️ Write an answer", "🔁 Compare versions", "⚙️ Packs & maintenance"]
+    if queue or s.require_approval:
+        labels.append(f"✅ Approvals ({len(queue)})")
+    tabs = st.tabs(labels)
+    t_docs, t_add, t_write, t_cmp, t_more = tabs[:5]
 
     with t_docs:
         if not docs:
@@ -93,8 +100,11 @@ def knowledge() -> None:
                 if qs:
                     st.markdown("**Suggested questions:** " + " · ".join(esc(q) for q in qs), unsafe_allow_html=True)
                 a1, a2, a3 = st.columns([1, 2, 1])
-                new_aud = a1.selectbox("Audience", ["customer", "internal", "both"], index=["customer", "internal", "both"].index(d["audience"]), key=f"aud_{d['id']}")
-                if new_aud != d["audience"]:
+                locked = d["processing_status"] == "ready" and not ui.can_publish_live()
+                new_aud = a1.selectbox("Audience", ["customer", "internal", "both"], index=["customer", "internal", "both"].index(d["audience"]), key=f"aud_{d['id']}", disabled=locked)
+                if locked:
+                    st.caption("Approval is on: only an approver can delete this live document or change who sees it. You can still upload a replacement for approval.")
+                if new_aud != d["audience"] and not locked:
                     ui.audit("document.audience", f"{d['filename']}: {d['audience']} -> {new_aud}")
                     db.update_document(d["id"], audience=new_aud)
                     db.bump_kb_version()
@@ -105,7 +115,7 @@ def knowledge() -> None:
                         _ingest_uploads([rep], d["audience"], replace_id=d["id"])
                         st.rerun()
                 confirm = a3.checkbox("Confirm delete", key=f"cd_{d['id']}")
-                if a3.button("🗑 Delete", key=f"del_{d['id']}", disabled=not confirm):
+                if a3.button("🗑 Delete", key=f"del_{d['id']}", disabled=not confirm or locked) and not locked:
                     ui.audit("document.delete", d["filename"])
                     ingest.delete_document(d["id"])
                     st.rerun()
@@ -134,16 +144,17 @@ def knowledge() -> None:
                 try:
                     if not ui.can("faq"):
                         raise ingest.IngestError("Your role cannot publish owner answers.")
-                    out = authoring.publish_answer(q, a, author=author, audience=aud)
+                    out = authoring.publish_answer(q, a, author=author, audience=aud, hold_for_approval=s.require_approval, submitted_by=ui.actor())
                     ui.audit("faq.publish", q[:120])
-                    st.success("Published. The assistant can now cite it.")
+                    st.success("Submitted for approval." if out["pending"] else "Published. The assistant can now cite it.")
                 except ingest.IngestError as e:
                     st.error(str(e))
         entries = authoring.faq_entries()
         st.subheader(f"Owner answers ({len(entries)})")
         for d in entries:
             q0, a0 = _faq_parts(d)
-            with st.expander(f"✍️ {q0}"):
+            waiting = d["processing_status"] == "pending_approval"
+            with st.expander(f"✍️ {q0}{' · ⏳ waiting for approval' if waiting else ''}"):
                 with st.form(f"faq_edit_{d['id']}"):
                     nq = st.text_input("Question", value=q0)
                     na = st.text_area("Answer", value=a0, height=100)
@@ -151,12 +162,12 @@ def knowledge() -> None:
                         try:
                             if not ui.can("faq"):
                                 raise ingest.IngestError("Your role cannot edit owner answers.")
-                            ingest.ingest_faq(nq, na, audience=d["audience"], replace_doc_id=d["id"])
+                            ingest.ingest_faq(nq, na, audience=d["audience"], replace_doc_id=d["id"], hold_for_approval=s.require_approval, submitted_by=ui.actor())
                             ui.audit("faq.edit", nq[:120])
                             st.rerun()
                         except ingest.IngestError as e:
                             st.error(str(e))
-                if ui.can("faq") and st.button("🗑 Delete this answer", key=f"faqdel_{d['id']}"):
+                if ui.can("faq") and (waiting or ui.can_publish_live()) and st.button("🗑 Delete this answer", key=f"faqdel_{d['id']}"):
                     ui.audit("faq.delete", q0[:120])
                     ingest.delete_document(d["id"])
                     st.rerun()
@@ -179,14 +190,7 @@ def knowledge() -> None:
                 st.markdown(f"**{r['old']['filename']}** (effective {r['old']['effective_date'] or 'unknown'}) → **{r['new']['filename']}** (effective {r['new']['effective_date'] or 'unknown'})")
                 if r["engine"] != "offline" and r["summary"]:
                     st.info(r["summary"])
-                if r["changes"]:
-                    st.dataframe(pd.DataFrame([{
-                        "Item": c.get("item", ""), "Previous": c.get("old", ""), "Current": c.get("new", ""), "Type": c.get("change_type", ""),
-                        "Changed figures": ", ".join(c.get("numbers_changed", [])),
-                        "Previous ref": f"{r['old']['filename']} p.{c['old_page']}" if c.get("old_page") else "", "Current ref": f"{r['new']['filename']} p.{c['new_page']}" if c.get("new_page") else "",
-                    } for c in r["changes"]]), hide_index=True)
-                else:
-                    st.success("No differences found.")
+                _change_table(r)
                 st.caption(f"Engine: {r['engine']}. Quotes are verified against the documents. People can also just ask “What changed?” in the chat.")
 
     with t_more:
@@ -202,13 +206,65 @@ def knowledge() -> None:
                 suggestions.generate_for_document(d["id"])
             st.success("Done.")
         st.markdown("**Industry packs** – add a pack's documents (and apply its branding and safety rules):")
-        for t in templates.TEMPLATES.values():
+        if not ui.can_publish_live():
+            st.caption("Loading a pack changes answers immediately, so while approval is on it needs an approver.")
+        for t in (templates.TEMPLATES.values() if ui.can_publish_live() else []):
             if st.button(f"{t.icon} Load “{t.title}”", key=f"kpack_{t.id}"):
                 with st.status(f"Loading {t.title}…", expanded=True) as stt:
                     ui.audit("pack.load", t.id)
                     templates.load_template(t.id, progress=st.write)
                     stt.update(label="Ready", state="complete")
                 st.rerun()
+
+    if len(tabs) > 5:
+        with tabs[5]:
+            _approvals_tab(queue)
+
+
+def _change_table(r: dict) -> None:
+    if not r["changes"]:
+        st.success("No differences found.")
+        return
+    st.dataframe(pd.DataFrame([{
+        "Item": c.get("item", ""), "Previous": c.get("old", ""), "Current": c.get("new", ""), "Type": c.get("change_type", ""),
+        "Changed figures": ", ".join(c.get("numbers_changed", [])),
+        "Previous ref": f"{r['old']['filename']} p.{c['old_page']}" if c.get("old_page") else "", "Current ref": f"{r['new']['filename']} p.{c['new_page']}" if c.get("new_page") else "",
+    } for c in r["changes"]]), hide_index=True)
+
+
+def _approvals_tab(queue: list[dict]) -> None:
+    st.markdown("Items here are **invisible to everyone asking questions** until approved. A replacement leaves the current version live until then.")
+    if not queue:
+        st.success("Nothing is waiting for approval.")
+        return
+    me, role, mode = ui.actor(), ui.current_role(), ui.auth_mode()
+    for d in queue:
+        old = db.get_document(d["replaced_from"]) if d["replaced_from"] else None
+        with st.expander(f"⏳ {d['filename']} · from {d['submitted_by'] or 'unknown'}" + (f" · replaces {old['filename']}" if old else "")):
+            st.caption(f"version: {d['version'] or '-'} · effective: {d['effective_date'] or '-'} · valid until: {d['expiry_date'] or '-'} · audience: {d['audience']} · {d['pages'] or 0}p")
+            for fl in json.loads(d["flags"] or "[]"):
+                st.markdown(ribbon("bad" if fl["severity"] == "critical" else "warn", fl["code"].replace("_", " "), fl["detail"]), unsafe_allow_html=True)
+            st.text_area("What it says", compare.doc_text(d["id"])[:2000], height=180, disabled=True, key=f"prev_{d['id']}")
+            if old and st.button("Show what changes", key=f"apdiff_{d['id']}"):
+                _change_table(compare.compare_documents(old["id"], d["id"]))
+            why = approvals.blocked_reason(d, me, role, mode)
+            if why:
+                st.caption(why)
+            reason = st.text_input("Reason (recorded if you reject)", key=f"aprsn_{d['id']}")
+            c1, c2 = st.columns(2)
+            if c1.button("✅ Approve and publish", key=f"apok_{d['id']}", type="primary", disabled=bool(why)) and not why:
+                try:
+                    approvals.approve(d["id"], me, role, mode)
+                    st.rerun()
+                except approvals.ApprovalError as e:
+                    st.error(str(e))
+            may_reject = ui.can("approve") or d["submitted_by"] == me
+            if c2.button("✖ Reject or withdraw", key=f"apno_{d['id']}", disabled=not may_reject) and may_reject:
+                try:
+                    approvals.reject(d["id"], me, role, reason)
+                    st.rerun()
+                except approvals.ApprovalError as e:
+                    st.error(str(e))
 
 
 # ============================================================================ Health
@@ -287,11 +343,15 @@ def insights() -> None:
                 author = c2.text_input("Approved by", value="Owner", key=f"gapby_{n}")
                 if st.form_submit_button("Publish and re-test", type="primary"):
                     try:
-                        out = authoring.publish_answer(g["example"], ans, author=author, audience=aud, query_ids=g["ids"])
+                        out = authoring.publish_answer(g["example"], ans, author=author, audience=aud, query_ids=g["ids"],
+                                                       hold_for_approval=settings().require_approval, submitted_by=ui.actor())
                         ui.audit("faq.publish", f"gap: {g['example'][:100]}")
-                        fixed = authoring.verify_fix(g["example"])
-                        ss.fix_results.insert(0, {"q": g["example"], "status": fixed.status, "cites": [c.filename for c in fixed.citations], "text": fixed.text})
-                        st.rerun()
+                        if out["pending"]:
+                            st.success("Submitted for approval – this gap closes when the answer goes live.")
+                        else:
+                            fixed = authoring.verify_fix(g["example"])
+                            ss.fix_results.insert(0, {"q": g["example"], "status": fixed.status, "cites": [c.filename for c in fixed.citations], "text": fixed.text})
+                            st.rerun()
                     except ingest.IngestError as e:
                         st.error(str(e))
     if ss.fix_results:

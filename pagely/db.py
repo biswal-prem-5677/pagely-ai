@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS documents (
     chunks INTEGER DEFAULT 0,
     file_path TEXT,
     sha256 TEXT,
-    processing_status TEXT DEFAULT 'queued',-- queued | extracting | embedding | ready | failed
+    processing_status TEXT DEFAULT 'queued',-- queued | extracting | embedding | pending_approval | ready | failed
     error TEXT,
     replaced_from TEXT,
     uploaded_at REAL,
@@ -152,7 +152,8 @@ def connect() -> Iterator[sqlite3.Connection]:
 
 
 _MIGRATIONS = {
-    "documents": [("expiry_date", "TEXT"), ("review_by", "TEXT"), ("kind", "TEXT DEFAULT 'file'"), ("flags", "TEXT")],
+    "documents": [("expiry_date", "TEXT"), ("review_by", "TEXT"), ("kind", "TEXT DEFAULT 'file'"), ("flags", "TEXT"),
+                  ("submitted_by", "TEXT"), ("approved_by", "TEXT"), ("approved_at", "REAL"), ("gap_ids", "TEXT")],
     "queries": [("receipt_id", "TEXT"), ("as_of", "TEXT"), ("resolved_by", "TEXT"), ("trust_level", "TEXT")],
 }
 

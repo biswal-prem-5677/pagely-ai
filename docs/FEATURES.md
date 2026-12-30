@@ -4,7 +4,7 @@ _Generated from `pagely/features.py` by `scripts/gen_features_doc.py` – do not
 
 **Everything marked Live is free today.** Tiers describe how features are *planned* to be packaged later; prices are not decided and nothing is locked (`ENFORCE_TIERS = False`). Every live feature lists the automated tests that prove it (`tests/test_features.py` fails if a listed test does not exist). Planned features make no claims and are not available.
 
-**34 live · 13 planned**
+**35 live · 12 planned**
 
 ## Core
 
@@ -61,8 +61,8 @@ _Team and channel features._
 |---|---|---|---|---|
 | **Named users, roles and MFA** | Four roles (admin, editor, support, viewer) with per-page permissions, authenticator-app MFA checked against the RFC 6238 test vectors, lockout, self-service password and MFA, and a command-line recovery tool. | Live · free now | Users · My account | `test_auth.TestTotp.test_rfc6238_published_vectors`<br>`test_auth.TestSignIn.test_mfa_enrolment_and_login`<br>`test_auth.TestSignIn.test_lockout_after_repeated_failures_and_recovery`<br>`test_auth.TestUsersAndRoles.test_permissions_by_role`<br>`test_ui_smoke.TestUiSmoke.test_every_page_and_flow_runs_against_stubbed_streamlit`<br>`test_manage_users_cli.TestManageUsersCli.test_recovery_workflow` |
 | **Per-user audit log** | Every sign-in, failed sign-in, user or role change, and document, answer, setting, key and data action is recorded against the person who did it – never with secrets – and can be downloaded. | Live · free now | Users → Audit log | `test_auth.TestAuditLog.test_records_who_did_what_and_never_secrets` |
+| **Approval workflow** | With approval on, uploads and owner answers stay invisible until someone other than the submitter approves them; a replacement keeps the current version live; reviewers see what changes. | Live · free now | Knowledge → Approvals | `test_approvals.TestHeldContentIsInvisible.test_a_pending_document_cannot_be_answered_from_until_approved`<br>`test_approvals.TestHeldContentIsInvisible.test_a_pending_replacement_keeps_the_current_version_live`<br>`test_approvals.TestWhoMayApprove.test_four_eyes_and_roles`<br>`test_approvals.TestOwnerAnswers.test_a_gap_stays_open_until_its_answer_is_approved`<br>`test_ui_smoke.TestUiSmoke.test_every_page_and_flow_runs_against_stubbed_streamlit` |
 | **Multiple workspaces** | Separate knowledge bases, branding and keys per brand, client or department. | Planned · not available | – | – |
-| **Approval workflow** | A reviewer must approve a document or owner answer before it goes live. | Planned · not available | – | – |
 | **Auto-sync connectors** | Keep documents in sync with Google Drive, Notion, SharePoint or a website crawl. | Planned · not available | – | – |
 | **WhatsApp, Slack and Teams channels** | Answer where customers and staff already are. | Planned · not available | – | – |
 | **Helpdesk integrations** | Create tickets in Zendesk, Freshdesk or Jira Service Management. | Planned · not available | – | – |

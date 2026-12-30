@@ -140,6 +140,11 @@ def can(perm: str) -> bool:
     return auth.can(current_role(), perm)
 
 
+def can_publish_live() -> bool:
+    """With approval on, only approvers may change what readers see at once (delete or re-target live documents, load packs)."""
+    return can("approve") or not settings().require_approval
+
+
 def is_staff() -> bool:
     return current_role() is not None
 

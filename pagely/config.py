@@ -81,6 +81,8 @@ class Settings:
     key_rate_limit_per_min: int     # per API key (all visitors together)
     trust_proxy_hops: int           # reverse proxies in front of the API (0 = ignore X-Forwarded-For)
     log_requests: bool
+    require_approval: bool          # new documents/owner answers wait for an approver
+    allow_self_approval: bool       # one-person teams only
     # operations (environment only – these are secrets)
     escalation_webhook_url: str
     webhook_secret: str
@@ -105,7 +107,7 @@ OVERRIDABLE: dict[str, type] = {
     "business_name": str, "assistant_name": str, "support_email": str, "support_hours": str,
     "welcome_message": str, "brand_color": str, "industry": str, "guardrail": str, "default_mode": str,
     "redact_logs": bool, "redact_llm": bool, "retention_days": int, "verify_with_llm": bool, "strict_verification": bool,
-    "review_days": int, "daily_question_cap": int,
+    "review_days": int, "daily_question_cap": int, "require_approval": bool,
 }
 
 _cache: dict = {"t": 0.0, "path": None, "vals": {}}
@@ -183,6 +185,8 @@ def settings() -> Settings:
         key_rate_limit_per_min=_int("KEY_RATE_LIMIT_PER_MIN", 300),
         trust_proxy_hops=max(0, _int("TRUST_PROXY_HOPS", 0)),
         log_requests=_bool("LOG_REQUESTS", False),
+        require_approval=_bool("REQUIRE_APPROVAL", False),
+        allow_self_approval=_bool("ALLOW_SELF_APPROVAL", False),
         escalation_webhook_url=os.getenv("ESCALATION_WEBHOOK_URL", "").strip(),
         webhook_secret=os.getenv("WEBHOOK_SECRET", ""),
         metrics_token=os.getenv("METRICS_TOKEN", ""),

@@ -367,8 +367,12 @@ def ingest_file(
     replace_doc_id: str | None = None,
     progress: Callable[[str], None] | None = None,
     kind: str = "file",
+    hold_for_approval: bool = False,
+    submitted_by: str | None = None,
 ) -> str:
-    """Index one file. Returns the new document id. Raises IngestError / DuplicateDocument."""
+    """Index one file. Returns the new document id. Raises IngestError / DuplicateDocument.
+
+    With `hold_for_approval` the document is indexed but stays invisible (and replaces nothing) until approvals.approve()."""
     s = settings()
     path = Path(path)
     filename = filename or path.name
@@ -380,7 +384,7 @@ def ingest_file(
     db.init_db()
     sha = hashlib.sha256(path.read_bytes()).hexdigest()
     for d in db.list_documents():
-        if d["sha256"] == sha and d["id"] != replace_doc_id and d["processing_status"] == "ready":
+        if d["sha256"] == sha and d["id"] != replace_doc_id and d["processing_status"] in ("ready", "pending_approval"):
             raise DuplicateDocument(d["id"], d["filename"])
 
     doc_id = db.new_id("d")
@@ -389,8 +393,8 @@ def ingest_file(
     shutil.copyfile(path, dest)
     with db.connect() as c:
         c.execute(
-            "INSERT INTO documents(id,filename,audience,file_path,sha256,processing_status,uploaded_at,replaced_from,kind) VALUES(?,?,?,?,?,?,?,?,?)",
-            (doc_id, filename, audience, str(dest), sha, "extracting", time.time(), replace_doc_id, kind),
+            "INSERT INTO documents(id,filename,audience,file_path,sha256,processing_status,uploaded_at,replaced_from,kind,submitted_by) VALUES(?,?,?,?,?,?,?,?,?,?)",
+            (doc_id, filename, audience, str(dest), sha, "extracting", time.time(), replace_doc_id, kind, submitted_by),
         )
     try:
         say("Extracting text…")
@@ -422,7 +426,7 @@ def ingest_file(
                 "INSERT INTO chunks(id,doc_id,idx,page,section,text,embedding) VALUES(?,?,?,?,?,?,?)",
                 [(db.new_id("c"), doc_id, i, p, sec, txt, vecs[i].tobytes()) for i, (p, sec, txt) in enumerate(rows)],
             )
-            c.execute("UPDATE documents SET chunks=?, processing_status='ready', error=NULL WHERE id=?", (len(rows), doc_id))
+            c.execute("UPDATE documents SET chunks=?, processing_status=?, error=NULL WHERE id=?", (len(rows), "pending_approval" if hold_for_approval else "ready", doc_id))
         db.set_meta("embedder", emb.name)
     except Exception as e:
         (log.warning if isinstance(e, IngestError) else log.exception)("ingest failed for %s: %s", filename, e)
@@ -432,6 +436,8 @@ def ingest_file(
             raise
         raise IngestError(f"Could not process '{filename}': {e}") from e
 
+    if hold_for_approval:
+        return doc_id                       # nothing changes for readers until it is approved
     if replace_doc_id:
         delete_document(replace_doc_id, _refresh=False)
     refresh_family_status()
@@ -456,7 +462,7 @@ def faq_text(question: str, answer: str, author: str, doc_key: str, audience: st
 
 
 def ingest_faq(question: str, answer: str, author: str = "Owner", audience: str = "customer", replace_doc_id: str | None = None,
-               progress: Callable[[str], None] | None = None) -> str:
+               progress: Callable[[str], None] | None = None, hold_for_approval: bool = False, submitted_by: str | None = None) -> str:
     """Index an owner-written answer as its own citable document (kind='faq')."""
     import tempfile
 
@@ -470,7 +476,8 @@ def ingest_faq(question: str, answer: str, author: str = "Owner", audience: str 
     with tempfile.TemporaryDirectory() as td:
         f = Path(td) / f"faq-{key}.md"
         f.write_text(faq_text(question, answer, author, key, audience), encoding="utf-8")
-        return ingest_file(f, filename=f"faq-{key}.md", audience=audience, replace_doc_id=replace_doc_id, progress=progress, kind="faq")
+        return ingest_file(f, filename=f"faq-{key}.md", audience=audience, replace_doc_id=replace_doc_id, progress=progress, kind="faq",
+                           hold_for_approval=hold_for_approval, submitted_by=submitted_by)
 
 
 def delete_document(doc_id: str, _refresh: bool = True) -> bool:

@@ -7,6 +7,8 @@ owner can see the new answer and its citation before moving on.
 """
 from __future__ import annotations
 
+import json
+
 from collections import defaultdict
 from typing import Callable
 
@@ -41,9 +43,12 @@ def mark_resolved(query_ids: list[str], doc_id: str) -> int:
 
 
 def publish_answer(question: str, answer: str, author: str = "Owner", audience: str = "customer", query_ids: list[str] | None = None,
-                   progress: Callable[[str], None] | None = None) -> dict:
-    doc_id = ingest.ingest_faq(question, answer, author=author, audience=audience, progress=progress)
-    return {"doc_id": doc_id, "resolved": mark_resolved(query_ids or [], doc_id)}
+                   progress: Callable[[str], None] | None = None, hold_for_approval: bool = False, submitted_by: str | None = None) -> dict:
+    doc_id = ingest.ingest_faq(question, answer, author=author, audience=audience, progress=progress, hold_for_approval=hold_for_approval, submitted_by=submitted_by)
+    if hold_for_approval:        # the gap is only closed once the answer is actually live
+        db.update_document(doc_id, gap_ids=json.dumps(query_ids or []))
+        return {"doc_id": doc_id, "resolved": 0, "pending": True}
+    return {"doc_id": doc_id, "resolved": mark_resolved(query_ids or [], doc_id), "pending": False}
 
 
 def faq_entries() -> list[dict]:

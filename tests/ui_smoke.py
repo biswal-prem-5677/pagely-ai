@@ -523,9 +523,45 @@ check(not next(u for u in auth.list_users() if u["username"] == "asha")["mfa"], 
 reset_io(); FORCE_KEYS.add("signout_btn"); r = run(grow.account_page)
 check(r == "RERUN" and ss.get("user") is None, "account: sign out failed")
 
+# approval workflow: editor submits, only a different approver publishes
+from pagely import approvals, config as _config  # noqa: E402
+
+
+class _Upload:
+    def __init__(self, name, text):
+        self.name, self._data = name, text.encode()
+
+    def getbuffer(self):
+        return self._data
+
+
+_config.save_settings({"require_approval": True})
+ss["user"] = auth.authenticate("eds", GOOD).user
+reset_io(); manage._ingest_uploads([_Upload("loyalty.txt", "Loyalty Points\n\nMembers earn 2 points for every Rs. 100 spent.")], "customer")
+queue = approvals.pending()
+check(len(queue) == 1 and queue[0]["submitted_by"] == "eds", "approval: an editor's upload must wait for approval")
+held = queue[0]["id"]
+RENDERED.clear(); reset_io(); FORCE_KEYS.add(f"apok_{held}"); run(manage.knowledge)          # forced click on a disabled button
+check(db.get_document(held)["processing_status"] == "pending_approval", "approval: an editor must not be able to approve")
+check(any("Only an approver" in r for r in RENDERED), "approval: the reason must be shown")
+ss["user"] = auth.authenticate("asha", GOOD + "2").user
+reset_io(); FORCE_KEYS.add(f"apok_{held}"); run(manage.knowledge)
+check(db.get_document(held)["processing_status"] == "ready" and db.get_document(held)["approved_by"] == "asha", "approval: an admin's approval must publish")
+ss["user"] = auth.authenticate("eds", GOOD).user
+reset_io(); CHECK[f"cd_{held}"] = True; FORCE_KEYS.add(f"del_{held}"); RENDERED.clear(); run(manage.knowledge)
+check(db.get_document(held) is not None, "approval: a non-approver must not delete a live document")
+check(any("needs an approver" in r for r in RENDERED), "approval: pack loading must be approver-only")
+reset_io(); manage._ingest_uploads([_Upload("offer.txt", "Offer\n\nFree shipping on all orders this week.")], "customer")
+second = approvals.pending()[0]["id"]
+ss["user"] = auth.authenticate("asha", GOOD + "2").user
+reset_io(); TEXT["Reason (recorded if you reject)"] = "not agreed"; FORCE_KEYS.add(f"apno_{second}"); run(manage.knowledge)
+check(db.get_document(second) is None, "approval: rejection must remove the pending item")
+_config.save_settings({"require_approval": False})
+ss.pop("user", None)
+
 # the audit log saw all of it – including the actions performed earlier in open / shared-password mode
 actions = {a["action"] for a in auth.list_audit(2000)}
-for expected in ("login", "login.failed", "user.create", "user.role", "user.disable", "user.delete", "mfa.enabled", "password.change", "logout",
+for expected in ("login", "login.failed", "approval.approved", "approval.rejected", "user.create", "user.role", "user.disable", "user.delete", "mfa.enabled", "password.change", "logout",
                  "document.add", "faq.publish", "settings.update", "apikey.create", "data.export", "data.purge", "pack.load", "ticket.update"):
     check(expected in actions, f"audit: '{expected}' was never recorded")
 blob = " ".join(str(v) for a in auth.list_audit(2000) for v in a.values())
