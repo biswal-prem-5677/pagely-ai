@@ -6,6 +6,9 @@
 - **Escalation alerts:** a signed, Slack-compatible webhook for every new ticket, sent in the background (`ESCALATION_WEBHOOK_URL`, `WEBHOOK_SECRET`); contact details omitted and PII masked.
 - **Prometheus metrics** at `GET /metrics`, off unless `METRICS_TOKEN` is set.
 
+### Fixed (security)
+- **A running server could answer from deleted documents.** The search index was cached against a counter that "Wipe workspace" reset (a backup restore could repeat numbers too), so after wiping and adding one file, the old content could be quoted again. Every change now gets a unique token and the cache is tied to the database file. Regression tests reproduce the leak on the previous code.
+
 ### Changed
 - Complaint detection (ticket priority and "needs a human") now recognises first-person problem reports such as "my parcel never arrived", "I was charged twice" or "mera order nahi aaya", while policy questions like "can I return an item that arrived damaged?" stay normal.
 

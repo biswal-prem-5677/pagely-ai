@@ -160,7 +160,7 @@ def get_index() -> Index:
             from .ingest import reindex_all
 
             reindex_all()
-        v = db.kb_version()
+        v = (str(settings().db_path), db.kb_version())          # a different workspace or any change means a new index
         if _cache["index"] is None or _cache["version"] != v or _cache["embedder"] != emb.name:
             _cache.update(index=_load_index(emb), version=v, embedder=emb.name)
         return _cache["index"]

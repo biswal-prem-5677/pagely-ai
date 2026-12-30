@@ -199,14 +199,18 @@ def set_meta(key: str, value: str) -> None:
         c.execute("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, value))
 
 
-def bump_kb_version() -> int:
-    v = int(get_meta("kb_version", "0") or 0) + 1
-    set_meta("kb_version", str(v))
+def bump_kb_version() -> str:
+    """A new, unique token for every change to the knowledge base; the search index is cached against it.
+
+    Deliberately not a counter: wiping or restoring a workspace would repeat old numbers, and a long-running process that had
+    cached that number would go on answering from deleted documents."""
+    v = uuid.uuid4().hex
+    set_meta("kb_version", v)
     return v
 
 
-def kb_version() -> int:
-    return int(get_meta("kb_version", "0") or 0)
+def kb_version() -> str:
+    return get_meta("kb_version", "") or ""
 
 
 # ---------------- documents ----------------

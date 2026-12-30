@@ -66,7 +66,7 @@ def wipe_workspace(keep_settings: bool = True) -> None:
     with db.connect() as c:
         for t in ("chunks", "suggestions", "documents", "queries", "tickets", "receipts"):
             c.execute(f"DELETE FROM {t}")
-        c.execute("DELETE FROM meta WHERE key IN ('receipt.anchor','kb_version','embedder')")
+        c.execute("DELETE FROM meta WHERE key IN ('receipt.anchor','embedder')")
         if not keep_settings:
             c.execute("DELETE FROM meta WHERE key LIKE 'cfg.%'")
             c.execute("DELETE FROM api_keys")
