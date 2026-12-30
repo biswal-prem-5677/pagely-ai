@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0
+
+### Added
+- **Escalation alerts:** a signed, Slack-compatible webhook for every new ticket, sent in the background (`ESCALATION_WEBHOOK_URL`, `WEBHOOK_SECRET`); contact details omitted and PII masked.
+- **Prometheus metrics** at `GET /metrics`, off unless `METRICS_TOKEN` is set.
+
+### Changed
+- Complaint detection (ticket priority and "needs a human") now recognises first-person problem reports such as "my parcel never arrived", "I was charged twice" or "mera order nahi aaya", while policy questions like "can I return an item that arrived damaged?" stay normal.
+
 ## 0.3.0
 
 ### Added

@@ -2,6 +2,7 @@
 
     python -m pagely.server --port 8787
 
+Ops:      GET /metrics (only when METRICS_TOKEN is set; Bearer that token)
 Public:   GET /health · GET /widget.js · GET /widget-demo · GET /r/<receipt-id>   (printable, verifiable receipt)
 API key:  POST /v1/ask · POST /v1/feedback · POST /v1/escalate · GET /v1/config · GET /v1/suggestions · GET /v1/receipts/<id>
           GET /v1/documents (employee-scope keys only)
@@ -11,6 +12,7 @@ whatever the request says. Create keys on the app's “Embed & API” page.
 from __future__ import annotations
 
 import argparse
+import hmac
 import ipaddress
 import json
 import re
@@ -21,7 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import apikeys, db, receipts, suggestions
+from . import apikeys, db, metrics, receipts, suggestions
 from .config import settings
 from .ratelimit import limiter
 from .rag import Answer, Assistant, escalate
@@ -116,11 +118,13 @@ def handle(method: str, raw_path: str, headers: dict, body: bytes = b"", client_
     """Framework-independent request handler (unit-testable without sockets)."""
     h = {k.lower(): v for k, v in headers.items()}
     origin = h.get("origin")
+    started = time.perf_counter()
     try:
         resp = _route(method.upper(), raw_path, h, body, client_ip)
     except Exception as e:  # never leak internals
         resp = _err(500, "Internal error.", "internal")
         print("server error:", repr(e))
+    metrics.observe(method.upper(), resp.status, time.perf_counter() - started)
     return _secure(resp, origin, urlparse(raw_path).path)
 
 
@@ -148,6 +152,15 @@ def _route(method: str, raw_path: str, h: dict, body: bytes, ip: str) -> Respons
             ok = all(checks.values())
             return _json(200 if ok else 503, {"status": "ok" if ok else "degraded", "checks": checks})
         return _json(200, {"status": "ok"})
+    if method == "GET" and path == "/metrics":
+        token = settings().metrics_token
+        if not token:                                                   # off unless configured: don't advertise it
+            return _err(404, "Not found.", "not_found")
+        if not limiter.allow(f"metrics:{ip}", 60)[0]:
+            return _err(429, "Too many requests.", "rate_limited")
+        if not hmac.compare_digest(h.get("authorization", "").encode(), f"Bearer {token}".encode()):
+            return _err(401, "Missing or wrong metrics token.", "unauthorized")
+        return Response(200, metrics.render().encode(), {"Content-Type": "text/plain; version=0.0.4; charset=utf-8", "Cache-Control": "no-store"})
     if method == "GET" and path == "/widget.js":
         return Response(200, (STATIC / "widget.js").read_bytes(), {"Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=300"})
     if method == "GET" and path == "/widget-demo":

@@ -18,6 +18,7 @@ Pagely AI is self-hosted software: **you** are the controller of whatever you pu
 | To whom | What | When | Control |
 |---|---|---|---|
 | **Your LLM provider** (Gemini or any OpenAI-compatible server) | The visitor's question (masked by default), the last few messages (masked), and the retrieved document passages | Every answer, and the second-pass verifier if enabled | `LLM_PROVIDER`; `REDACT_LLM`; use a local model (e.g. Ollama) to keep everything on your machine. The provider's retention/training terms apply – check them. |
+| **Your webhook URL** (only if `ESCALATION_WEBHOOK_URL` is set) | Ticket id, priority, the question and a short summary, with e-mail addresses, phone and card numbers masked and the requester's name and contact left out (names typed inside free text can remain) | Each new escalation | `ESCALATION_WEBHOOK_URL`; point it only at a service you trust |
 | Hugging Face | Nothing about your users; the embedding model is *downloaded* on first run | First start | Bake the model into the image (Dockerfile does) or use `EMBEDDING_BACKEND=hashing`. |
 | Streamlit (the UI framework) | Usage statistics are **disabled** in `.streamlit/config.toml` (`gatherUsageStats = false`) | – | – |
 | Pagely | **Nothing.** There is no telemetry, analytics or phone-home in this code. | – | – |

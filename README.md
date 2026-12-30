@@ -111,6 +111,7 @@ Environment variables / `.env` (see `.env.example`); branding, safety, privacy a
 | Privacy | `REDACT_LOGS`, `REDACT_LLM`, `RETENTION_DAYS`, `GUARDRAIL` |
 | Access | `ADMIN_PASSWORD` (compose requires it; break-glass until the first named user exists), `EMPLOYEE_PASSCODE`, `ALLOWED_ORIGINS`, `PAGELY_MASTER_KEY` (encrypts the signing key and MFA secrets at rest) |
 | Abuse / cost | `RATE_LIMIT_PER_MIN` (per client IP), `KEY_RATE_LIMIT_PER_MIN` (per API key), `DAILY_QUESTION_CAP`, `TRUST_PROXY_HOPS`, `LOG_REQUESTS` |
+| Operations | `ESCALATION_WEBHOOK_URL` + `WEBHOOK_SECRET` (signed alert per new escalation, Slack-compatible), `METRICS_TOKEN` (enables Prometheus `GET /metrics`) |
 | Storage | `PAGELY_DATA_DIR`, `MAX_UPLOAD_MB` |
 | Demo | `AUTO_SEED_SAMPLES=1`, `AUTO_SEED_PACK=ecommerce` |
 

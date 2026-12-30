@@ -260,6 +260,12 @@ class TestAssistantWithFakeLLM(KDTestCase):
         self.assertEqual(detect_language("How long is delivery?"), "English")
         self.assertTrue(COMPLAINT_RE.search("This is a scam, I will go to consumer court"))
         self.assertTrue(LIVE_DATA_RE.search("where is my order?"))
+        for complaint in ("My parcel never arrived, I want a refund.", "My product arrived damaged", "I received a broken item", "I was charged twice!",
+                          "Order not delivered yet", "Mera order abhi tak nahi aaya", "My order is not delivered yet"):
+            self.assertTrue(COMPLAINT_RE.search(complaint), complaint)
+        for policy_question in ("What is the refund policy?", "Can I return an item that arrived damaged?", "What happens if my order never arrives?",
+                                "Will I be charged twice if the payment fails?", "How do I report a damaged product?", "Order kab tak aayega?"):
+            self.assertFalse(COMPLAINT_RE.search(policy_question), policy_question)
 
 
 class TestFaqAndRefusalSafety(KDTestCase):

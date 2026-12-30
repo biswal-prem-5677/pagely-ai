@@ -28,7 +28,7 @@
 
 ## 4. Where Pagely is behind (be upfront about this)
 - **Scale and reliability:** single node, SQLite, no high availability. Measured on 1 vCPU with the offline engine: ~80–94 requests/s with zero errors up to 64 concurrent clients – adequate for small/medium use, not a replacement for a hosted platform's infrastructure.
-- **Channels and integrations:** website widget + REST API only. No WhatsApp, Slack, Teams, voice, or helpdesk (Zendesk/Freshdesk/Salesforce) integrations; no auto-syncing connectors.
+- **Channels and integrations:** website widget, REST API, a signed Slack-compatible escalation alert and Prometheus metrics. Customers cannot chat over WhatsApp, Slack, Teams or voice; no helpdesk (Zendesk/Freshdesk/Salesforce) integrations; no auto-syncing connectors.
 - **Security and governance:** named users, four roles, TOTP MFA and a per-user audit log exist, but there is no SSO/SAML, passkeys or approval workflow; no independent pen test; no SOC 2 / ISO certifications.
 - **Document handling:** no OCR for scanned PDFs; tables are flattened; no incremental indexing.
 - **Quality evidence:** answer quality has **not** been measured with a real model yet; verification is lexical rather than learned.

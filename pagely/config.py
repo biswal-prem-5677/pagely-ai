@@ -81,6 +81,10 @@ class Settings:
     key_rate_limit_per_min: int     # per API key (all visitors together)
     trust_proxy_hops: int           # reverse proxies in front of the API (0 = ignore X-Forwarded-For)
     log_requests: bool
+    # operations (environment only – these are secrets)
+    escalation_webhook_url: str
+    webhook_secret: str
+    metrics_token: str
     # tuning
     top_k: int
     chunk_chars: int
@@ -179,6 +183,9 @@ def settings() -> Settings:
         key_rate_limit_per_min=_int("KEY_RATE_LIMIT_PER_MIN", 300),
         trust_proxy_hops=max(0, _int("TRUST_PROXY_HOPS", 0)),
         log_requests=_bool("LOG_REQUESTS", False),
+        escalation_webhook_url=os.getenv("ESCALATION_WEBHOOK_URL", "").strip(),
+        webhook_secret=os.getenv("WEBHOOK_SECRET", ""),
+        metrics_token=os.getenv("METRICS_TOKEN", ""),
         top_k=_int("TOP_K", 8),
         chunk_chars=_int("CHUNK_CHARS", 900),
         chunk_overlap=_int("CHUNK_OVERLAP", 150),

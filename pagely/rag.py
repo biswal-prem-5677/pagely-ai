@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import date
 from typing import Any, Callable
 
-from . import db, receipts
+from . import db, notify, receipts
 from .config import settings
 from .ingest import parse_date
 from .llm import BaseLLM, LLMError, get_llm
@@ -31,7 +31,15 @@ from .text_utils import content_terms, detect_language, norm_ws, numbers_in, spl
 from .trust import Trust, assess, llm_entailment_check
 
 SMALLTALK_RE = re.compile(r"^\s*(hi|hello|hey|hii+|namaste|thanks|thank you|thx|ok|okay|bye|good (morning|evening|afternoon))\b[\s!.?]*$", re.I)
-COMPLAINT_RE = re.compile(r"\b(complain|complaint|worst|terrible|horrible|fraud|scam|cheated|cheat|legal action|consumer court|lawyer|furious|unacceptable|never (received|got)|still not (received|refunded))\b", re.I)
+# A complaint means "a person should look at this". Strong words count anywhere; problem reports only when first-person and already
+# happened, so policy questions ("can I return an item that arrived damaged?") are not treated as complaints.
+COMPLAINT_RE = re.compile(
+    r"\b(complain|complaint|worst|terrible|horrible|fraud|scam|cheated|cheat|legal action|consumer court|lawyer|furious|unacceptable|never (received|got)|still not (received|refunded))\b"
+    r"|\bmy (order|parcel|package|item|product)\b[^.?!]{0,40}?\b(never (arrived|came)|not (yet )?(arrived|delivered|received)|(arrived|came) (damaged|broken|defective))\b"
+    r"|^\s*(order|parcel|package) (is |has )?not (yet )?(delivered|received|arrived)\b"
+    r"|\b(i|we) (got|received) (a |an |the )?(damaged|broken|wrong|defective)\b"
+    r"|\b(i was|i got|i've been|i have been) (charged|debited) (twice|two times|double)\b|\b(money|amount)( was| got)? (deducted|debited) twice\b"
+    r"|\b(mera|meri) (order|parcel|product|saman)\b[^.?!]{0,20}?\b(nahi|nhi) (aaya|aayi|mila|mili|pahuncha)\b", re.I)
 LIVE_DATA_RE = re.compile(r"\b(where is my (order|package|parcel|refund)|status of my (order|refund)|my order (id|number|#)|track my order|order\s*#?\s*[A-Z]{0,3}\d{5,})", re.I)
 FOLLOWUP_RE = re.compile(r"^\s*(and|what about|how about|what if|also|then|why|is it|does it|can i|do they|what's the|whats the)\b", re.I)
 CHANGE_RE = re.compile(
@@ -750,5 +758,7 @@ def escalate(ans: Answer, history: list[dict], name: str = "", contact: str = ""
         summary += f"\nCustomer note: {note}"
     transcript = history + [{"role": "user", "content": ans.question}, {"role": "assistant", "content": ans.text}]
     priority = "high" if COMPLAINT_RE.search(ans.question) else "normal"
-    return db.create_ticket(name=name, contact=contact, subject=ans.question[:90], summary=summary, transcript=transcript,
-                            query_id=ans.query_id, priority=priority)
+    tid = db.create_ticket(name=name, contact=contact, subject=ans.question[:90], summary=summary, transcript=transcript,
+                           query_id=ans.query_id, priority=priority)
+    notify.new_ticket(tid, priority, ans.question[:90], summary)           # background, best effort, contact details not included
+    return tid

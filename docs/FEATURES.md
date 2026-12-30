@@ -4,7 +4,7 @@ _Generated from `pagely/features.py` by `scripts/gen_features_doc.py` – do not
 
 **Everything marked Live is free today.** Tiers describe how features are *planned* to be packaged later; prices are not decided and nothing is locked (`ENFORCE_TIERS = False`). Every live feature lists the automated tests that prove it (`tests/test_features.py` fails if a listed test does not exist). Planned features make no claims and are not available.
 
-**32 live · 13 planned**
+**34 live · 13 planned**
 
 ## Core
 
@@ -48,6 +48,8 @@ _Trust, compliance and growth tools for a business running this in production._
 | **Retrieval calibration** | Measures the relevance threshold from your own questions instead of guessing it. | Live · free now | scripts/calibrate.py | `test_tools.TestCalibrationLogic.test_recommend_picks_highest_threshold_keeping_recall`<br>`test_tools.TestCalibrationLogic.test_keyword_coverage_cannot_inflate_the_recommendation` |
 | **Evaluation harness with industry banks** | Re-measure recall, abstention, conflict detection, citation correctness and receipt integrity on your documents. | Live · free now | scripts/run_eval.py | `test_templates.TestTemplates.test_banks_validate_against_documents` |
 | **Encrypted secrets at rest** | With PAGELY_MASTER_KEY set, the receipt signing key and MFA secrets are encrypted in the database; existing keys are migrated in place and a wrong key fails loudly instead of regenerating anything. | Live · free now | Deployment | `test_vault.TestVault.test_new_signing_key_is_encrypted_at_rest_and_still_signs`<br>`test_vault.TestVault.test_existing_plaintext_key_is_migrated_in_place_without_changing_the_key`<br>`test_vault.TestVault.test_wrong_or_missing_master_key_fails_loudly_and_never_regenerates_the_key` |
+| **Escalation alerts (Slack-compatible)** | Each new ticket is posted to your webhook in the background – signed, without the requester's contact details, never delaying or breaking the chat. | Live · free now | Deployment | `test_notify_metrics.TestWebhook.test_signed_alert_without_contact_details`<br>`test_notify_metrics.TestWebhook.test_a_slow_or_broken_receiver_never_delays_or_breaks_escalation`<br>`test_notify_metrics.TestWebhook.test_redirects_are_not_followed_and_non_http_urls_are_refused` |
+| **Prometheus metrics** | Request counts and latency, questions by outcome, tickets, documents and receipts at GET /metrics, protected by a token. | Live · free now | API | `test_notify_metrics.TestMetrics.test_disabled_unless_configured_and_protected_by_token`<br>`test_notify_metrics.TestMetrics.test_counts_reflect_real_activity_without_leaking_content` |
 | **Head-to-head benchmark** | Score any system's answers to the same questions with the same deterministic rules, with confidence intervals and a paired significance test – so “better than X” can be shown, or disproved. | Live · free now | scripts/compare_systems.py | `test_benchmark.TestScoring.test_each_outcome_type`<br>`test_benchmark.TestExportAndCompare.test_paired_comparison_is_honest_about_small_differences`<br>`test_benchmark.TestExportAndCompare.test_cli_end_to_end_with_pagely_offline_against_itself` |
 | **Learned factual-consistency check** | An optional trained entailment / hallucination-detection model on top of the current term-overlap checks. | Planned · not available | – | – |
 
