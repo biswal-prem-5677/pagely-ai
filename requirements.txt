@@ -9,4 +9,4 @@ google-genai>=1.0        # Gemini (default LLM)
 requests>=2.31           # OpenAI-compatible endpoints (Groq, OpenRouter, Ollama, ...)
 python-dotenv>=1.0
 cryptography>=42          # Ed25519-signed answer receipts (falls back to HMAC-SHA256 if absent)
-reportlab>=4.0           # only needed to regenerate sample_docs/
+reportlab>=5.2.0           # only needed to regenerate sample_docs/
