@@ -113,7 +113,7 @@ def llm_entailment_check(llm, answer_text: str, hits) -> tuple[bool | None, list
 
 def assess(*, status: str, text: str, question: str, citations, hits, conflict: dict | None, verification: dict,
            as_of: str | None = None, as_of_note: str = "", offline: bool = False, verifier: tuple[bool | None, list[str]] | None = None,
-           comparison: bool = False) -> Trust:
+           comparison: bool = False, entailment: tuple[str, str] | None = None) -> Trust:
     if status not in ("answered", "partial", "conflict"):
         return Trust(level="n/a", summary="No answer was given, so there is nothing to verify.")
 
@@ -185,6 +185,9 @@ def assess(*, status: str, text: str, question: str, citations, hits, conflict: 
             checks.append(TrustCheck("verifier", "Independent second-pass check", "pass", "A second model pass found every claim supported."))
         else:
             checks.append(TrustCheck("verifier", "Independent second-pass check", "fail", "Flagged: " + "; ".join(issues) if issues else "A second model pass flagged unsupported content."))
+
+    if entailment is not None:
+        checks.append(TrustCheck("entailment", "Answer follows from the cited passages (trained model)", entailment[0], entailment[1]))
 
     statuses = {c.status for c in checks}
     level = "unverified" if "fail" in statuses else "partial" if "warn" in statuses else "verified"

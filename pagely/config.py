@@ -81,6 +81,8 @@ class Settings:
     key_rate_limit_per_min: int     # per API key (all visitors together)
     trust_proxy_hops: int           # reverse proxies in front of the API (0 = ignore X-Forwarded-For)
     log_requests: bool
+    entailment_model: str           # optional trained factual-consistency model (empty = off)
+    entailment_threshold: float
     require_approval: bool          # new documents/owner answers wait for an approver
     allow_self_approval: bool       # one-person teams only
     # operations (environment only – these are secrets)
@@ -185,6 +187,8 @@ def settings() -> Settings:
         key_rate_limit_per_min=_int("KEY_RATE_LIMIT_PER_MIN", 300),
         trust_proxy_hops=max(0, _int("TRUST_PROXY_HOPS", 0)),
         log_requests=_bool("LOG_REQUESTS", False),
+        entailment_model=os.getenv("ENTAILMENT_MODEL", "").strip(),
+        entailment_threshold=_float("ENTAILMENT_THRESHOLD", 0.5),
         require_approval=_bool("REQUIRE_APPROVAL", False),
         allow_self_approval=_bool("ALLOW_SELF_APPROVAL", False),
         escalation_webhook_url=os.getenv("ESCALATION_WEBHOOK_URL", "").strip(),

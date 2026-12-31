@@ -12,7 +12,7 @@
 ## 2. Where each of Pagely's strengths already exists elsewhere
 | Pagely feature | Already offered by (per public sources) | Honest comparison |
 |---|---|---|
-| **Learned hallucination score** | Vectara launched a *Factual Consistency Score* powered by its Hughes Hallucination Evaluation Model ([press release](https://www.businesswire.com/news/home/20240326712242/en), [docs](https://docs.vectara.com/docs/rest-api/evaluate-factual-consistency)); the HHEM model is also published openly on Hugging Face | **Pagely is behind.** Its claim checks are lexical (term overlap + numbers) with an optional LLM second pass. A trained entailment model is a *planned* feature, not built. |
+| **Learned hallucination score** | Vectara launched a *Factual Consistency Score* powered by its Hughes Hallucination Evaluation Model ([press release](https://www.businesswire.com/news/home/20240326712242/en), [docs](https://docs.vectara.com/docs/rest-api/evaluate-factual-consistency)); the HHEM model is also published openly on Hugging Face | **Pagely is behind.** Its default checks are lexical (term overlap + numbers) with an optional LLM second pass. An optional trained NLI check exists (`ENTAILMENT_MODEL`), but it is English-only and **unmeasured** – no calibrated score like Vectara's. |
 | **Knowledge verification workflow** (owners, expiry, trust signals) | Guru: every card has an owner and an expiration date, verification status is shown in search and in AI answers, stale content is flagged, and AI agents can verify or unverify content ([how verification works](https://help.getguru.com/articles/7315299671-how-content-is-verified-in-guru), [overview](https://help.getguru.com/docs/what-is-verifcation)) | **Pagely is partly behind.** It has `Valid until` / `Review by` headers, a Health audit, roles and a four-eyes approval step before content goes live – but no per-document owners, periodic re-verification or reminders. |
 | **Signed, tamper-evident answer receipts** | Open-source libraries and write-ups exist, e.g. [answerproof](https://pypi.org/project/answerproof/) ([source](https://github.com/royalpinto007/answerproof)) and a [how-to on building tamper-evident RAG receipts](https://hackernoon.com/building-tamper-evident-receipts-for-rag-answers-and-their-sources); other libraries add Merkle proofs or external timestamp anchoring | **Not unique.** Pagely ships the idea inside a complete product (per-answer receipt, in-app verification, offline verifier, public receipt page), but several libraries are *technically stronger* (e.g. anchoring the chain head externally defeats the tail-truncation limit documented in docs/VERIFICATION.md). |
 | **Version-aware / as-of-date answers** | An active research area: e.g. [VersionRAG](https://arxiv.org/html/2510.08109) and other temporal-RAG work | **Idea not unique, and Pagely implements the simple form** (filter to the version in force on a date; compare two versions). Research systems go further (version graphs, change tracking). |
@@ -31,7 +31,7 @@
 - **Channels and integrations:** website widget, REST API, a signed Slack-compatible escalation alert and Prometheus metrics. Customers cannot chat over WhatsApp, Slack, Teams or voice; no helpdesk (Zendesk/Freshdesk/Salesforce) integrations; no auto-syncing connectors.
 - **Security and governance:** named users, four roles, TOTP MFA and a per-user audit log exist, but there is no SSO/SAML or passkeys; no independent pen test; no SOC 2 / ISO certifications.
 - **Document handling:** no OCR for scanned PDFs; tables are flattened; no incremental indexing.
-- **Quality evidence:** answer quality has **not** been measured with a real model yet; verification is lexical rather than learned.
+- **Quality evidence:** answer quality has **not** been measured with a real model yet; the default verification is lexical, and the optional trained check has not been measured.
 - **Product maturity:** no customer base, support, SLA, or track record; the UI has not been seen in a real browser by its author.
 - **Packaged AI features:** no voice, no autonomous multi-step actions, no order-system integration.
 
@@ -46,7 +46,7 @@
 
 ## 6. What would make Pagely stronger (roadmap, not promises)
 1. Measure with a real model on all six banks and publish the report.
-2. A learned entailment / hallucination-detection check (HHEM-class) behind the current checks.
+2. Measure the optional trained check (and calibrate its threshold) on real models and real questions; evaluate an HHEM-class model.
 3. External anchoring of the receipt chain head (removes the tail-truncation limit) and optional Merkle inclusion proofs.
 4. Verification owners, review reminders and notifications.
 5. OCR, connectors (Drive/Notion/website), helpdesk integrations, channels.

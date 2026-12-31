@@ -5,6 +5,7 @@
 ### Added
 - **Escalation alerts:** a signed, Slack-compatible webhook for every new ticket, sent in the background (`ESCALATION_WEBHOOK_URL`, `WEBHOOK_SECRET`); contact details omitted and PII masked.
 - **Prometheus metrics** at `GET /metrics`, off unless `METRICS_TOKEN` is set.
+- **Optional trained factual-consistency check** (`ENTAILMENT_MODEL`): a local NLI cross-encoder must support every sentence of a model-written English answer, or the answer is flagged (withheld in strict mode). Reports "not checked" rather than passing when it cannot run; no remote model code. Quality depends on the model and is unmeasured.
 - **Approval workflow** (optional): pending uploads and owner answers are invisible to readers until a second person approves; replacements keep the current version live; reviewers see the verified changes; live deletion and audience changes need an approver.
 
 ### Fixed (security)

@@ -17,6 +17,8 @@ Run everything yourself: `python -m unittest discover -s tests -t . -v` and `pyt
 
 **Limits.** The claim check is lexical (term overlap + numbers); it catches unsupported additions and wrong figures, not subtle misreadings. That is why the optional second-pass verifier exists and why the evidence level is labelled *verified / partial / unverified*, never a probability.
 
+**Optional trained check.** With `ENTAILMENT_MODEL` set (a natural-language-inference cross-encoder), every sentence of a model-written English answer must be supported by a cited passage with a score of at least `ENTAILMENT_THRESHOLD`; otherwise the check fails (and strict mode withholds the answer). It reports *not checked* for other languages or if the model cannot run. Its accuracy is whatever your model's is – measure it before trusting it.
+
 ## 2. Versions and time
 
 | Claim | Mechanism | Evidence |

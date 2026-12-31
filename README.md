@@ -108,7 +108,7 @@ Environment variables / `.env` (see `.env.example`); branding, safety, privacy a
 |---|---|
 | LLM | `LLM_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `OPENAI_BASE_URL`, `OPENAI_MODEL`, `OPENAI_API_KEY` |
 | Embeddings / retrieval | `EMBEDDING_BACKEND`, `EMBEDDING_MODEL`, `MIN_DENSE`, `RERANKER` (optional cross-encoder), `TOP_K`, `CHUNK_CHARS` |
-| Trust | `VERIFY_WITH_LLM`, `STRICT_VERIFICATION`, `RECEIPT_SECRET`, `REVIEW_DAYS` |
+| Trust | `VERIFY_WITH_LLM`, `STRICT_VERIFICATION`, `ENTAILMENT_MODEL` + `ENTAILMENT_THRESHOLD` (optional trained check, unmeasured), `RECEIPT_SECRET`, `REVIEW_DAYS` |
 | Privacy | `REDACT_LOGS`, `REDACT_LLM`, `RETENTION_DAYS`, `GUARDRAIL` |
 | Access | `ADMIN_PASSWORD` (compose requires it; break-glass until the first named user exists), `EMPLOYEE_PASSCODE`, `ALLOWED_ORIGINS`, `PAGELY_MASTER_KEY` (encrypts the signing key and MFA secrets at rest) |
 | Abuse / cost | `RATE_LIMIT_PER_MIN` (per client IP), `KEY_RATE_LIMIT_PER_MIN` (per API key), `DAILY_QUESTION_CAP`, `TRUST_PROXY_HOPS`, `LOG_REQUESTS` |

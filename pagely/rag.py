@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import date
 from typing import Any, Callable
 
-from . import db, notify, receipts
+from . import db, entailment, notify, receipts
 from .config import settings
 from .ingest import parse_date
 from .llm import BaseLLM, LLMError, get_llm
@@ -694,9 +694,14 @@ class Assistant:
             verifier = None
             if s.verify_with_llm and not offline:
                 verifier = llm_entailment_check(self.llm, ans.text, hits)
+            consistency = None
+            if s.entailment_model and not offline:                # offline answers are verbatim extracts already
+                cited = {c.doc_id for c in ans.citations}
+                premises = [c.quote for c in ans.citations] + [h.text for h in hits if h.doc_id in cited]
+                consistency = entailment.check(ans.text, premises, ans.language, s.entailment_model, s.entailment_threshold)
             trust = assess(status=ans.status, text=ans.text, question=ans.question, citations=ans.citations, hits=hits, conflict=ans.conflict,
                            verification=ans.verification, as_of=ans.as_of, as_of_note=ans.as_of_note, offline=offline, verifier=verifier,
-                           comparison=ans.answer_kind == "comparison")
+                           comparison=ans.answer_kind == "comparison", entailment=consistency)
             ans.trust = trust.to_dict()
             if s.strict_verification and trust.level == "unverified":
                 ans.warnings.append("Withheld by strict verification: " + "; ".join(c.detail for c in trust.checks if c.status == "fail")[:300])
