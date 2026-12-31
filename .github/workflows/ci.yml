@@ -1,7 +1,17 @@
 name: tests
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
+    name: tests (offline)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -9,7 +19,7 @@ jobs:
         with: { python-version: "3.11" }
       - uses: actions/setup-node@v4
         with: { node-version: "20" }
-      - run: pip install numpy pandas pypdf python-docx reportlab requests cryptography pyyaml
+      - run: pip install -r requirements-lite.txt reportlab pyyaml
       - name: "Unit and integration tests (offline: hashing embeddings, scripted LLMs, stub Streamlit, fake-DOM widget)"
         run: python -m unittest discover -s tests -t . -v
         env: { EMBEDDING_BACKEND: hashing, LLM_PROVIDER: none }
@@ -21,3 +31,43 @@ jobs:
         run: python scripts/gen_features_doc.py --check
       - name: "Evaluation harness smoke run (plumbing only - these offline numbers are not quality claims)"
         run: python scripts/run_eval.py --pack all --offline --no-judge
+
+  app:
+    name: real app (Streamlit engine, PyMuPDF)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -r requirements-lite.txt
+      - name: "Every page for every role, approvals, and sign-in with MFA"
+        run: python tests/app_smoke.py
+        env: { EMBEDDING_BACKEND: hashing, LLM_PROVIDER: none }
+      - name: "The app starts and reports healthy"
+        run: |
+          EMBEDDING_BACKEND=hashing LLM_PROVIDER=none streamlit run app.py --server.headless true --server.port 8501 > app.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8501/_stcore/health && exit 0; sleep 1; done
+          cat app.log; exit 1
+
+  docker:
+    name: Docker image (full requirements, real embedding model)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: "Settings for this run (no LLM key: answers are extracted from the documents)"
+        run: printf 'ADMIN_PASSWORD=ci-only-password\nLLM_PROVIDER=none\n' > .env
+      - run: docker compose build
+      - name: "Both services start and become healthy"
+        run: docker compose up -d --wait --wait-timeout 300
+      - name: "Runs as non-root and the real embedding model is inside"
+        run: |
+          test "$(docker compose exec -T app id -u | tr -d '\r')" != "0"
+          docker compose exec -T api python -c "from pagely.embeddings import get_embedder; n = get_embedder().name; print(n); assert n.startswith('st:'), n"
+      - name: "Ask questions through the API"
+        run: |
+          docker compose exec -T api python scripts/seed_demo.py
+          KEY=$(docker compose exec -T api python -c "from pagely import apikeys; print(apikeys.create_key('ci', 'customer')[1])" | tr -d '\r')
+          python3 tests/api_smoke.py "$KEY"
+      - if: failure()
+        run: docker compose logs --tail 150
