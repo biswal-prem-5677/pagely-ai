@@ -14,7 +14,7 @@ jobs:
     name: tests (offline)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - uses: actions/setup-node@v4
@@ -36,7 +36,7 @@ jobs:
     name: real app (Streamlit engine, PyMuPDF)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - run: pip install -r requirements-lite.txt
@@ -54,7 +54,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: "Settings for this run (no LLM key: answers are extracted from the documents)"
         run: printf 'ADMIN_PASSWORD=ci-only-password\nLLM_PROVIDER=none\n' > .env
       - run: docker compose build
