@@ -1,4 +1,4 @@
-FROM python:3.11-slim
+FROM python:3.15-slim
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PAGELY_DATA_DIR=/data
 WORKDIR /app
 COPY requirements.txt .
