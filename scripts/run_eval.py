@@ -161,6 +161,7 @@ def run_pack(pack: str, bank: list[dict], assistant, emb, llm, judge: bool) -> d
         "Receipts that re-verify (integrity+signature+chain+evidence)": pct(sum(r["receipt_valid"] for r in rec), len(rec)),
         "Audit-log chain": chain_msg,
         "Faithfulness (LLM judge)": pct(sum(r["faithful"] for r in judged), len(judged)) if judged else "n/a (needs an LLM key; run without --no-judge)",
+        "Answers that fell back to extraction (model call failed)": str(sum(any("LLM unavailable" in w for w in r["warnings"]) for r in results)),
         "Latency p50 / p95 (ms)": f"{statistics.median(lats):.0f} / {p95:.0f}" if lats else "n/a",
     }
     per_cat: dict[str, dict] = defaultdict(lambda: {"n": 0, "pass": 0, "info": False})

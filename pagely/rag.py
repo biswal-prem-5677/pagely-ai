@@ -122,7 +122,8 @@ class Answer:
 
 
 # ------------------------------------------------------------------ helpers
-def refusal_text(language: str, reason: str = "missing", as_of: str | None = None, earliest: str | None = None) -> str:
+def refusal_text(language: str, reason: str = "missing", as_of: str | None = None, earliest: str | None = None, english_only: bool = False) -> str:
+    """`english_only`: no model produced this answer, so only English words could be matched – say so rather than imply the fact is missing."""
     s = settings()
     if reason == "empty":
         return "No documents have been indexed yet, so I can't answer questions. Please upload documents in the Knowledge page."
@@ -133,11 +134,13 @@ def refusal_text(language: str, reason: str = "missing", as_of: str | None = Non
         return ("I prepared an answer but couldn't verify it against the documents, so I'm not showing it. "
                 f"Please contact {s.business_name} support to confirm ({s.support_email}, {s.support_hours}).")
     if language == "Hindi":
+        hint = " अभी मैं सिर्फ़ अंग्रेज़ी के शब्द मिला सकता हूँ, इसलिए यही सवाल अंग्रेज़ी में भी पूछकर देखें।" if english_only else ""
         return (f"यह जानकारी उपलब्ध दस्तावेज़ों में नहीं मिली। मैं अंदाज़ा नहीं लगाना चाहता, इसलिए कृपया पुष्टि के लिए "
-                f"{s.business_name} सपोर्ट से संपर्क करें ({s.support_email}, {s.support_hours}).")
+                f"{s.business_name} सपोर्ट से संपर्क करें ({s.support_email}, {s.support_hours}).") + hint
     if language == "Hinglish":
+        hint = " Abhi main sirf English ke words match kar sakta hoon, to yahi sawaal English mein bhi poochkar dekhein." if english_only else ""
         return (f"Mujhe yeh jaankari available documents mein nahi mili. Main andaaza nahi lagana chahta, "
-                f"isliye kripya confirm karne ke liye {s.business_name} support se sampark karein ({s.support_email}, {s.support_hours}).")
+                f"isliye kripya confirm karne ke liye {s.business_name} support se sampark karein ({s.support_email}, {s.support_hours}).") + hint
     return (f"I couldn't find this in the available documents. I don't want to guess, so please contact "
             f"{s.business_name} support to confirm ({s.support_email}, {s.support_hours}).")
 
@@ -530,7 +533,7 @@ class Assistant:
                 ans.text = refusal_text(lang, "no_version_in_force", as_of=as_of, earliest=earliest)
                 ans.missing_info = f"No document version was in force on {as_of}."
             else:
-                ans.text = refusal_text(lang)
+                ans.text = refusal_text(lang, english_only=not self.llm.available)
                 ans.missing_info = "No document passages were relevant to this question."
             return self._finish(ans, t0, session_id, mode, log, res, h_model, q_model)
 
@@ -656,7 +659,8 @@ class Assistant:
             ans.status = "refused"
             st_ = settings()
             safe = bool(text) and self.llm.available and not unsupported_numbers(text, f"{ans.question} {st_.support_email} {st_.support_hours}", res.hits)
-            ans.text = text if safe else refusal_text(ans.language)  # never let a refusal smuggle in unsupported figures
+            no_model = ans.engine == "offline" or not self.llm.available
+            ans.text = text if safe else refusal_text(ans.language, english_only=no_model)  # never let a refusal smuggle in unsupported figures
             ans.citations = []
             return self._finish(ans, t0, session_id, mode, log, res, history, q_model)
 

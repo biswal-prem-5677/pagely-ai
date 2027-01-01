@@ -50,7 +50,7 @@ streamlit run app.py            # then pick your problem on Home
 ```
 * **No API key?** Everything still runs in a limited *extractive* mode (quotes from your documents, same citations, refusal, receipts and checks – no synthesis).
 * **No model download / no PyTorch?** Set `EMBEDDING_BACKEND=hashing` (keyword-style search; for development and CI, not production quality; no Hindi).
-* **Model names change.** `GEMINI_MODEL` defaults to `gemini-2.5-flash`; if answers fall back to extracted passages with “model … not found”, set it to a model your key can use. **Settings → Engine → Test LLM connection** diagnoses key, model and network in one click.
+* **Model names change.** `GEMINI_MODEL` defaults to `gemini-3.8-flash` (`gemini-3.5-flash-lite` is the cheaper option; Google no longer opens the 2.5 models to new projects); if answers fall back to extracted passages with “model … not found”, set it to a model your key can use. **Settings → Engine → Test LLM connection** diagnoses key, model and network in one click.
 * **Other LLMs:** set `OPENAI_BASE_URL`, `OPENAI_MODEL` (+ key) for any OpenAI-compatible server (Groq, OpenRouter, local Ollama).
 * CLI alternatives: `python scripts/seed_demo.py --pack hr --wipe` · `python scripts/seed_demo.py --list`.
 
@@ -138,17 +138,20 @@ python scripts/bench_retrieval.py                # index build time and query la
 python scripts/verify_receipt.py receipt.json --public-key <key>   # verify a receipt without trusting the app
 python scripts/compare_systems.py compare --pack ecommerce pagely.csv other.csv   # head-to-head vs any system, with significance tests (docs/BENCHMARK.md)
 ```
-Six banks (e-commerce 46 questions, HR 10, university 10, hotel 10, SaaS 9, clinic 9): recall/precision, answer correctness, false-refusal and abstention rates, conflict detection (and spurious conflicts), as-of-date detection, citation correctness, evidence-level share, receipt re-verification, LLM-judged faithfulness, latency. Report only what a run printed. Everything the UI showcases (starter questions, “try it” examples) is also in a bank – a test enforces it.
+Six banks (e-commerce 46 questions, HR 10, university 10, hotel 10, SaaS 9, clinic 9): recall/precision, answer correctness, false-refusal and abstention rates, conflict detection (and spurious conflicts), as-of-date detection, citation correctness, evidence-level share, receipt re-verification, LLM-judged faithfulness, latency. Report only what a run printed. To measure with a real model without putting a key anywhere public: add a repository secret `GEMINI_API_KEY`, then **Actions → evaluate with a real model → Run workflow** (free-tier rate limits may cause fallbacks; the report counts them). Everything the UI showcases (starter questions, “try it” examples) is also in a bank – a test enforces it.
 
 ## Tests and verification status
 
 ```bash
 python -m unittest discover -s tests -t . -v     # 130+ tests, offline (no keys, no network)
 python scripts/check_names.py                    # static check: names used but never defined
+python tests/app_smoke.py                         # every page for every role in the real Streamlit engine
 python scripts/loadtest_api.py --key pgl_…       # load-test a running API server
 ```
-**Verified in the build environment (no internet, no API keys):** the unit/integration tests (ingestion, versioning, retrieval and access control, citation/claim/number checks, receipts incl. tamper, chain and concurrency tests, as-of, clarification, guardrail, privacy, output sanitising, health audit, gap loop, export/retention, backup/restore with hostile archives, API auth/scopes/rate limits/headers/proxy handling over real sockets, calibration logic, config files, feature-registry honesty, documentation consistency); the website widget executed under Node with a fake DOM (hostile server text rendered as inert text); every Streamlit page and flow executed against a *stub* of the Streamlit API that enforces Streamlit's structural rules; the evaluation harness across all six packs in offline mode; a **load test of a real server process: 1,200 requests at 4–64 concurrent clients, zero errors, and all 1,200 receipts verified in an intact chain** (load testing found and we fixed a signing-key race and a connection-queue limit).
-**Not verified there:** a real Streamlit session and the visual design; Gemini or any live LLM (every LLM path is tested with scripted models, so real-model quality must be measured with `run_eval.py`); sentence-transformers retrieval quality and Hindi; the real PyMuPDF library (a faithful fake exercises that code path); the widget in a real browser; building the Docker image; GitHub CI; any independent security review.
+**Verified by the offline test suite and local runs:** the unit/integration tests (ingestion, versioning, retrieval and access control, citation/claim/number checks, receipts incl. tamper, chain and concurrency tests, as-of, clarification, guardrail, privacy, output sanitising, health audit, gap loop, export/retention, backup/restore with hostile archives, API auth/scopes/rate limits/headers/proxy handling over real sockets, calibration logic, config files, feature-registry honesty, documentation consistency); the website widget executed under Node with a fake DOM (hostile server text rendered as inert text); every Streamlit page and flow executed against a *stub* of the Streamlit API that enforces Streamlit's structural rules; the evaluation harness across all six packs in offline mode; a **load test of a real server process: 1,200 requests at 4–64 concurrent clients, zero errors, and all 1,200 receipts verified in an intact chain** (load testing found and we fixed a signing-key race and a connection-queue limit).
+**Also verified by GitHub CI on every push:** every page for every role, approvals and sign-in with MFA in the real Streamlit engine (with real PyMuPDF); the Docker image builds from the full requirements, both services start healthy as non-root with the real multilingual embedding model inside, and the API answers from the documents.
+**Found by that run:** without an AI model, Hindi and Hinglish questions are refused (only words can be matched); connect a model for multilingual use.
+**Still not verified:** real answer quality with a live model (run the **evaluate with a real model** workflow), Hindi quality with a model, the visual design and the widget in a real browser, and any independent security review.
 
 ## Deployment and operations
 

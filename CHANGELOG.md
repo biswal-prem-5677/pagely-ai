@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0
+
+### Fixed
+- **The default Gemini model was unusable for new users.** Google no longer opens the 2.5 models to new projects; the default is now `gemini-3.8-flash`.
+- Without an AI model, a Hindi or Hinglish question was refused as if the documents lacked the answer. The refusal now says only English words can be matched (found by running the real embedding model in CI).
+
+### Added
+- CI runs the real app in the Streamlit engine and builds and exercises the Docker image with the real embedding model.
+- A manual **evaluate with a real model** GitHub workflow (uses a repository secret), and an evaluation metric counting silent fallbacks.
+
 ## 0.4.0
 
 ### Added

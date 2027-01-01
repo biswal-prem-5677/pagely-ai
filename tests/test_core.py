@@ -353,5 +353,38 @@ class TestCompare(KDTestCase):
         self.assertTrue(any("14" in c["numbers_changed"] for c in r["changes"]))
 
 
+class TestNonEnglishWithoutAModel(KDTestCase):
+    """Found with the real embedding model in CI: without an AI model, Hindi/Hinglish questions are refused because only words
+    are matched. The refusal must say so instead of implying the documents don't contain the answer."""
+    docs = ("shipping_policy.pdf",)
+
+    def test_refusal_tells_non_english_users_to_try_english(self):
+        from pagely.rag import Assistant
+
+        hi = Assistant().ask("डिलीवरी में कितने दिन लगते हैं?", session_id="h")
+        self.assertEqual(hi.status, "refused")
+        self.assertIn("अंग्रेज़ी में भी", hi.text)
+        mix = Assistant().ask("Standard delivery mein kitne din lagte hain?", session_id="h2")
+        self.assertEqual(mix.status, "refused")
+        self.assertIn("English mein bhi", mix.text)
+        en = Assistant().ask("Do you ship to Japan?", session_id="e")
+        self.assertEqual(en.status, "refused")
+        self.assertNotIn("English", en.text)
+
+    def test_with_a_model_connected_there_is_no_such_hint(self):
+        from pagely.rag import Assistant
+
+        class HindiModel(FakeLLM):
+            def generate_json(self, system, prompt):
+                out = super().generate_json(system, prompt)
+                if system.startswith("You prepare a user message"):
+                    out["language"] = "Hindi"
+                return out
+
+        ans = Assistant(HindiModel({"answerable": "none", "answer": "", "citations": [], "conflict": {"detected": False}})).ask("डिलीवरी शुल्क?", session_id="m")
+        self.assertEqual(ans.status, "refused")
+        self.assertNotIn("अंग्रेज़ी में भी", ans.text)
+
+
 if __name__ == "__main__":
     unittest.main()

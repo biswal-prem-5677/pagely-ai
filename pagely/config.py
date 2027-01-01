@@ -172,7 +172,7 @@ def settings() -> Settings:
         data_dir=data_dir,
         llm_provider=os.getenv("LLM_PROVIDER", "auto").lower(),
         gemini_api_key=os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY", ""),
-        gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+        gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.8-flash"),
         openai_base_url=os.getenv("OPENAI_BASE_URL", "").rstrip("/"),
         openai_api_key=os.getenv("OPENAI_API_KEY", ""),
         openai_model=os.getenv("OPENAI_MODEL", ""),
