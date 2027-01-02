@@ -33,7 +33,7 @@ jobs:
       - name: "Show the report on this run's page"
         if: always()
         run: if [ -f eval/results/report.md ]; then cat eval/results/report.md >> "$GITHUB_STEP_SUMMARY"; fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: evaluation
